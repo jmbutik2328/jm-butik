@@ -1,0 +1,6 @@
+SCHEMAT BAZY — DO WDROŻENIA W NASTĘPNYM ETAPIE
+
+Obecna tabela "produkty" w projekcie użytkownika ma kolumny:
+id, nazwa, opis, cena, adres_url_obrazu, kategoria, magazyn.
+
+Nie uruchamiaj jeszcze żadnych polityk ani nie zmieniaj istniejącej tabeli. Najpierw należy sprawdzić, czy typy kolumn i domyślne wartości są zgodne z aplikacją. Następnie przygotować bezpieczne tabele zamówień i pozycji zamówień, polityki RLS oraz mechanizm admina.
