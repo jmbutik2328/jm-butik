@@ -36,6 +36,43 @@ $('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-filte
 document.querySelectorAll('.nav [data-filter]').forEach(a=>a.addEventListener('click',()=>{activeCategory=a.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x.dataset.filter===activeCategory));renderProducts()}));
 $('#search').addEventListener('input',renderProducts);$('#openCart').onclick=openCart;$('#closeCart').onclick=closeCart;$('#overlay').onclick=closeCart;$('#closeProduct').onclick=()=>$('#productDialog').close();$('#closeCheckout').onclick=()=>$('#checkoutDialog').close();
 $('#cartItems').addEventListener('click',e=>{const q=e.target.closest('[data-qty]'),r=e.target.closest('[data-remove]');if(q){const x=cart.find(c=>c.key===q.dataset.qty);if(x){x.qty+=Number(q.dataset.delta);if(x.qty<=0)cart=cart.filter(c=>c!==x);saveCart()}}if(r){cart=cart.filter(c=>c.key!==r.dataset.remove);saveCart()}});
-$('#checkoutButton').onclick=()=>{closeCart();$('#checkoutDialog').showModal()};$('#checkoutForm').addEventListener('submit',e=>{e.preventDefault();const orderNo='JM-'+Math.floor(100000+Math.random()*900000);$('#successText').textContent=`Utworzono przykładowe zamówienie ${orderNo}. To wyłącznie demonstracja — zamówienia nie są jeszcze zapisywane.`;$('#checkoutDialog').close();$('#successDialog').showModal();cart=[];saveCart();e.target.reset()});$('#finishOrder').onclick=()=>$('#successDialog').close();$('#mobileMenu').onclick=()=>$('#nav').classList.toggle('open');$('#year').textContent=new Date().getFullYear();
+
+$('#checkoutButton').onclick=()=>{closeCart();$('#checkoutDialog').showModal()};
+$('#checkoutForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const button=e.submitter;
+  button.disabled=true;
+  button.textContent='Wysyłanie...';
+  try{
+    const form=Object.fromEntries(new FormData(e.target).entries());
+    const items=cart.map(x=>{
+      const p=products.find(y=>String(y.id)===String(x.id));
+      return {id:String(x.id),name:p?.name||'Produkt',price:Number(p?.price||0),size:x.size,quantity:x.qty};
+    });
+    const total=items.reduce((sum,x)=>sum+x.price*x.quantity,0);
+    const response=await fetch('https://lzzniijivvnhlpbycyij.supabase.co/functions/v1/create-order',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...form,items,total})
+    });
+    const result=await response.json();
+    if(!response.ok||!result.success) throw new Error(result.error||'Nie udało się wysłać zamówienia');
+    $('#successText').textContent=`Zamówienie testowe nr ${result.order.id} zostało zapisane.`;
+    $('#checkoutDialog').close();
+    $('#successDialog').showModal();
+    cart=[];
+    saveCart();
+    e.target.reset();
+  }catch(err){
+    alert('Błąd składania zamówienia: '+err.message);
+  }finally{
+    button.disabled=false;
+    button.textContent='Złóż testowe zamówienie';
+  }
+});
+$('#finishOrder').onclick=()=>$('#successDialog').close();
+$('#mobileMenu').onclick=()=>$('#nav').classList.toggle('open');
+$('#year').textContent=new Date().getFullYear();
+
 document.querySelectorAll('[data-category-link]').forEach(tile=>tile.addEventListener('click',()=>{activeCategory=tile.dataset.categoryLink;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x.dataset.filter===activeCategory));renderProducts()}));
 renderProducts();renderCart();loadProducts();
