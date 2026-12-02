@@ -1,10 +1,11 @@
+
 <!doctype html>
 <html lang="pl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="JM Butik — moda, którą pokochasz.">
-  <title>JM Butik — sklep internetowy</title>
+  <meta name="description" content="JM Moda — moda, którą pokochasz.">
+  <title>JM Moda — sklep internetowy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
@@ -12,13 +13,19 @@
 </head>
 <body>
   <div class="topline">DARMOWA DOSTAWA OD 300 ZŁ <span>•</span> 30 DNI NA ZWROT</div>
+
   <header class="header">
     <button class="mobile-menu" id="mobileMenu" aria-label="Otwórz menu">☰</button>
     <nav class="nav" id="nav">
-      <a href="#sklep">Sklep</a><a href="#sklep" data-filter="Okrycia">Okrycia</a><a href="#sklep" data-filter="Sukienki">Sukienki</a>
+      <a href="#sklep">Sklep</a>
+      <a href="#sklep" data-filter="Okrycia">Okrycia</a>
+      <a href="#sklep" data-filter="Sukienki">Sukienki</a>
     </nav>
-    <a class="brand" href="#">JM Butik</a>
-    <div class="header-actions"><a href="#onas" class="about-link">O nas</a><button class="cart-button" id="openCart" aria-label="Koszyk">♧ <span id="cartCount">0</span></button></div>
+    <a class="brand" href="#">JM Moda</a>
+    <div class="header-actions">
+      <a href="#onas" class="about-link">O nas</a>
+      <button class="cart-button" id="openCart" aria-label="Koszyk">♧ <span id="cartCount">0</span></button>
+    </div>
   </header>
 
   <main>
@@ -27,7 +34,7 @@
       <div class="hero-copy">
         <p class="eyebrow">KOLEKCJA JESIEŃ–ZIMA</p>
         <h1>Ubrania, które<br>zostają z Tobą<br>na dłużej</h1>
-        <p class="hero-text">Wybierz rzeczy, w których poczujesz się wyjątkowo. Odkryj kolekcję JM Butik.</p>
+        <p class="hero-text">Wybierz rzeczy, w których poczujesz się wyjątkowo. Odkryj kolekcję JM Moda.</p>
         <a class="pill-button light" href="#sklep">Odkryj kolekcję <span>→</span></a>
       </div>
     </section>
@@ -41,7 +48,10 @@
 
     <section class="category-showcase section" aria-label="Kategorie sklepu">
       <div class="section-heading category-heading">
-        <div><p class="eyebrow">WYBIERZ SWÓJ STYL</p><h2>Odkryj kategorie</h2></div>
+        <div>
+          <p class="eyebrow">WYBIERZ SWÓJ STYL</p>
+          <h2>Odkryj kategorie</h2>
+        </div>
         <p>Znajdź coś, co pasuje właśnie do Ciebie.</p>
       </div>
       <div class="category-grid">
@@ -54,7 +64,10 @@
 
     <section class="shop section" id="sklep">
       <div class="section-heading">
-        <div><p class="eyebrow">POZNAJ NASZĄ KOLEKCJĘ</p><h2>Odkryj swoje ulubione</h2></div>
+        <div>
+          <p class="eyebrow">POZNAJ NASZĄ KOLEKCJĘ</p>
+          <h2>Odkryj swoje ulubione</h2>
+        </div>
         <p>Starannie wybrane fasony na każdy dzień.</p>
       </div>
       <div class="shop-tools">
@@ -71,47 +84,94 @@
     </section>
 
     <section class="about section" id="onas">
-      <div><p class="eyebrow">POZNAJ JM BUTIK</p><h2>Moda, która pasuje do Ciebie.</h2></div>
-      <p>JM Butik to miejsce stworzone z myślą o kobietach, które lubią czuć się swobodnie i wyjątkowo. Wybieramy ubrania, które łatwo połączyć z własnym stylem.</p>
+      <div>
+        <p class="eyebrow">POZNAJ JM MODA</p>
+        <h2>Moda, która pasuje do Ciebie.</h2>
+      </div>
+      <p>JM Moda to miejsce stworzone z myślą o kobietach, które lubią czuć się swobodnie i wyjątkowo. Wybieramy ubrania, które łatwo połączyć z własnym stylem.</p>
     </section>
   </main>
 
-  <footer><a class="brand" href="#">JM Butik</a><p>© <span id="year"></span> JM Butik. Wszelkie prawa zastrzeżone.</p><div><a href="#regulamin">Regulamin</a><a href="#prywatnosc">Prywatność</a><a href="mailto:kontakt@jmbutik.pl">Kontakt</a></div></footer>
+  <footer>
+    <a class="brand" href="#">JM Moda</a>
+    <p>© <span id="year"></span> JM Moda. Wszelkie prawa zastrzeżone.</p>
+    <div>
+      <a href="#regulamin">Regulamin</a>
+      <a href="#prywatnosc">Prywatność</a>
+      <a href="mailto:jmbutik2328@gmail.com">Kontakt</a>
+    </div>
+  </footer>
 
   <div class="overlay" id="overlay"></div>
+
   <aside class="cart-drawer" id="cartDrawer" aria-label="Koszyk">
-    <div class="drawer-head"><h2>Twój koszyk</h2><button class="close" id="closeCart">×</button></div>
+    <div class="drawer-head">
+      <h2>Twój koszyk</h2>
+      <button class="close" id="closeCart">×</button>
+    </div>
     <div id="cartItems" class="cart-items"><p class="empty">Twój koszyk jest pusty.</p></div>
-    <div class="cart-bottom"><div class="total"><span>Suma</span><strong id="cartTotal">0,00 zł</strong></div><button class="primary full" id="checkoutButton">Przejdź do zamówienia</button><small>Na tym etapie sklep jest wersją testową.</small></div>
+    <div class="cart-bottom">
+      <div class="total"><span>Suma</span><strong id="cartTotal">0,00 zł</strong></div>
+      <button class="primary full" id="checkoutButton">Przejdź do zamówienia</button>
+      <small>Na tym etapie sklep jest wersją testową.</small>
+    </div>
   </aside>
 
   <dialog id="productDialog" class="product-dialog">
-    <button class="close dialog-close" id="closeProduct">×</button><div id="productDetail"></div>
+    <button class="close dialog-close" id="closeProduct">×</button>
+    <div id="productDetail"></div>
   </dialog>
 
   <dialog id="checkoutDialog" class="checkout-dialog">
     <button class="close dialog-close" id="closeCheckout">×</button>
-    <p class="eyebrow">OSTATNI KROK</p><h2>Dane do zamówienia</h2>
+    <p class="eyebrow">OSTATNI KROK</p>
+    <h2>Dane do zamówienia</h2>
     <form id="checkoutForm">
       <div class="form-grid">
-        <label>Imię<input name="firstName" required autocomplete="given-name"></label>
-        <label>Nazwisko<input name="lastName" required autocomplete="family-name"></label>
-        <label class="wide">E-mail<input name="email" type="email" required autocomplete="email"></label>
-        <label>Telefon<input name="phone" type="tel" required autocomplete="tel"></label>
-        <label>Kod pocztowy<input name="postalCode" required autocomplete="postal-code"></label>
-        <label class="wide">Ulica i numer<input name="address" required autocomplete="street-address"></label>
-        <label>Miasto<input name="city" required autocomplete="address-level2"></label>
-        <label>Sposób dostawy<select name="delivery"><option>Kurier</option><option>Paczkomat — do ustalenia</option><option>Poczta Polska</option></select></label>
-        <label class="wide">Uwagi do zamówienia<textarea name="notes" rows="2"></textarea></label>
+        <label>Imię
+          <input name="firstName" required autocomplete="given-name">
+        </label>
+        <label>Nazwisko
+          <input name="lastName" required autocomplete="family-name">
+        </label>
+        <label class="wide">E-mail
+          <input name="email" type="email" required autocomplete="email">
+        </label>
+        <label>Telefon
+          <input name="phone" type="tel" required autocomplete="tel">
+        </label>
+        <label>Kod pocztowy
+          <input name="postalCode" required autocomplete="postal-code">
+        </label>
+        <label class="wide">Ulica i numer
+          <input name="address" required autocomplete="street-address">
+        </label>
+        <label>Miasto
+          <input name="city" required autocomplete="address-level2">
+        </label>
+        <label>Sposób dostawy
+          <select name="delivery">
+            <option value="Kurier">Kurier</option>
+            <option value="Paczkomat">Paczkomat — do ustalenia</option>
+            <option value="Poczta Polska">Poczta Polska</option>
+          </select>
+        </label>
+        <label class="wide">Uwagi do zamówienia
+          <textarea name="notes" rows="2"></textarea>
+        </label>
       </div>
       <p class="test-warning">To jest wersja demonstracyjna. Formularz nie wysyła jeszcze zamówienia do sklepu ani nie zapisuje danych w bazie.</p>
       <button class="primary full" type="submit">Złóż testowe zamówienie</button>
     </form>
   </dialog>
-  <dialog id="successDialog" class="success-dialog"><p class="eyebrow">DZIĘKUJEMY</p><h2>Zamówienie testowe</h2><p id="successText"></p><button class="primary" id="finishOrder">Wróć do sklepu</button></dialog>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./supabase-config.js"></script>
+  <dialog id="successDialog" class="success-dialog">
+    <p class="eyebrow">DZIĘKUJEMY</p>
+    <h2>Zamówienie testowe</h2>
+    <p id="successText"></p>
+    <button class="primary" id="finishOrder">Wróć do sklepu</button>
+  </dialog>
+
   <script src="./app.js"></script>
 </body>
 </html>
