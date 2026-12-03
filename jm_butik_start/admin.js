@@ -318,7 +318,18 @@ async function uploadImage(file) {
   if (!session) {
     throw new Error('Brak aktywnej sesji. Zaloguj się ponownie.');
   }
+// Sprawdzenie konta administratora
+const { data: userData, error: userError } = await client.auth.getUser();
 
+if (userError || !userData.user) {
+  throw new Error('Nie można potwierdzić konta administratora.');
+}
+
+console.log('KONTO UŻYWANE DO WYSYŁANIA ZDJĘĆ:', {
+  uid: userData.user.id,
+  email: userData.user.email,
+  bucket: 'produkty-zdjecia'
+});
   // Odświeżenie sesji, jeśli token jest bliski wygaśnięcia.
   if (session.expires_at && session.expires_at * 1000 < Date.now() + 60000) {
     const refreshed = await client.auth.refreshSession();
