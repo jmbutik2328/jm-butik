@@ -28,42 +28,39 @@ async function uploadImage(file) {
     throw new Error('Wybrany plik nie jest zdjęciem.');
   }
 
-  const { data: sessionData, error: sessionError } =
-    await client.auth.getSession();
+  const { data: userData, error: userError } =
+    await client.auth.getUser();
 
-  if (sessionError) throw sessionError;
-
-  if (!sessionData.session) {
-    throw new Error('Sesja administratora wygasła. Zaloguj się ponownie.');
+  if (userError || !userData.user) {
+    throw new Error('Sesja wygasła. Zaloguj się ponownie.');
   }
 
-  const { error: refreshError } = await client.auth.refreshSession();
-
-  if (refreshError) throw refreshError;
-
-  const ext = (file.name.split('.').pop() || 'jpg')
-    .toLowerCase()
+  const extension = file.name.split('.').pop().toLowerCase()
     .replace(/[^a-z0-9]/g, '');
 
-  const path = `${crypto.randomUUID()}.${ext}`;
+  const path = `${crypto.randomUUID()}.${extension || 'jpg'}`;
 
-  const { error: uploadError } = await client.storage
+  const { data, error } = await client.storage
     .from('produkty-zdjecia')
     .upload(path, file, {
       cacheControl: '3600',
       upsert: false,
-      contentType: file.type || 'image/jpeg'
+      contentType: file.type
     });
 
-  if (uploadError) {
-    throw new Error('Błąd przesyłania zdjęcia: ' + uploadError.message);
+  if (error) {
+    throw new Error('Błąd przesyłania zdjęcia: ' + error.message);
   }
 
-  const { data } = client.storage
+  const { data: urlData } = client.storage
     .from('produkty-zdjecia')
-    .getPublicUrl(path);
+    .getPublicUrl(data.path);
 
-  return data.publicUrl;
+  if (!urlData?.publicUrl) {
+    throw new Error('Nie udało się uzyskać adresu zdjęcia.');
+  }
+
+  return urlData.publicUrl;
 }
 $('#productForm').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,fd=new FormData(f),id=fd.get('id'),old=products.find(p=>p.id===id);const button=f.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Zapisywanie…';try{let image_url=old?.image_url||'';const file=f.elements.image.files[0];if(file)image_url=await uploadImage(file);const row={name:String(fd.get('name')).trim(),description:String(fd.get('description')||''),price:Number(fd.get('price')),image_url,category:String(fd.get('category')),stock:Number(fd.get('stock')||0),sizes:String(fd.get('sizes')||'').trim()};let result;if(id)result=await client.from('producs').update(row).eq('id',id);else result=await client.from('producs').insert(row);if(result.error)throw result.error;log(id?'Edytowano produkt':'Dodano produkt',row.name);$('#productModal').close();await loadProducts()}catch(err){alert('Nie udało się zapisać produktu: '+err.message)}finally{button.disabled=false;button.textContent='Zapisz produkt'}};
 $('#closeModal').onclick=$('#cancelModal').onclick=()=>$('#productModal').close();$('#clearHistory').onclick=()=>{if(confirm('Wyczyścić historię działań na tym urządzeniu?')){history=[];saveLocal();render()}};
