@@ -21,7 +21,50 @@ function openProduct(p={}){$('#productForm').reset();$('#productForm').elements.
 window.editProduct=id=>openProduct(products.find(p=>p.id===id));
 window.deleteProduct=async id=>{const p=products.find(x=>x.id===id);if(!p||!confirm('Usunąć produkt '+p.name+'?'))return;const {error}=await client.from('producs').delete().eq('id',id);if(error){alert('Nie udało się usunąć produktu: '+error.message);return;}log('Usunięto produkt',p.name);await loadProducts()};
 window.statusOrder=(id,status)=>{const o=orders.find(x=>String(x.id)===String(id));if(o){o.status=status;log('Zmieniono status zamówienia','#'+id+' → '+status);render()}};
-async function uploadImage(file){const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');const path=`${crypto.randomUUID()}.${ext}`;const {error}=await client.storage.from('produkty-zdjecia').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type||'image/jpeg'});if(error)throw error;const {data}=client.storage.from('produkty-zdjecia').getPublicUrl(path);return data.publicUrl}
+async function uploadImage(file) {
+  if (!file) throw new Error('Nie wybrano zdjęcia.');
+
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Wybrany plik nie jest zdjęciem.');
+  }
+
+  const { data: sessionData, error: sessionError } =
+    await client.auth.getSession();
+
+  if (sessionError) throw sessionError;
+
+  if (!sessionData.session) {
+    throw new Error('Sesja administratora wygasła. Zaloguj się ponownie.');
+  }
+
+  const { error: refreshError } = await client.auth.refreshSession();
+
+  if (refreshError) throw refreshError;
+
+  const ext = (file.name.split('.').pop() || 'jpg')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+
+  const path = `${crypto.randomUUID()}.${ext}`;
+
+  const { error: uploadError } = await client.storage
+    .from('produkty-zdjecia')
+    .upload(path, file, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType: file.type || 'image/jpeg'
+    });
+
+  if (uploadError) {
+    throw new Error('Błąd przesyłania zdjęcia: ' + uploadError.message);
+  }
+
+  const { data } = client.storage
+    .from('produkty-zdjecia')
+    .getPublicUrl(path);
+
+  return data.publicUrl;
+}
 $('#productForm').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,fd=new FormData(f),id=fd.get('id'),old=products.find(p=>p.id===id);const button=f.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Zapisywanie…';try{let image_url=old?.image_url||'';const file=f.elements.image.files[0];if(file)image_url=await uploadImage(file);const row={name:String(fd.get('name')).trim(),description:String(fd.get('description')||''),price:Number(fd.get('price')),image_url,category:String(fd.get('category')),stock:Number(fd.get('stock')||0),sizes:String(fd.get('sizes')||'').trim()};let result;if(id)result=await client.from('producs').update(row).eq('id',id);else result=await client.from('producs').insert(row);if(result.error)throw result.error;log(id?'Edytowano produkt':'Dodano produkt',row.name);$('#productModal').close();await loadProducts()}catch(err){alert('Nie udało się zapisać produktu: '+err.message)}finally{button.disabled=false;button.textContent='Zapisz produkt'}};
 $('#closeModal').onclick=$('#cancelModal').onclick=()=>$('#productModal').close();$('#clearHistory').onclick=()=>{if(confirm('Wyczyścić historię działań na tym urządzeniu?')){history=[];saveLocal();render()}};
 (async()=>{const {data:{session}}=await client.auth.getSession();if(session){showAdmin();await loadProducts()}else showLogin()})();
