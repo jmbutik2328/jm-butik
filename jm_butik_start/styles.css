@@ -107,3 +107,10 @@ footer p,footer div{color:#c4b28e}
 .cart-line img {
   object-fit: contain !important;
 }
+.category-coats,
+.category-dresses,
+.category-tops,
+.category-accessories {
+  background-image: none !important;
+  background-color: #171512 !important;
+}
