@@ -22,7 +22,7 @@ const client = window.supabase.createClient(
 );
 
 let products = [];
-let orders = JSON.parse(localStorage.getItem('jm_orders') || '[]');
+let orders = [];
 let history = JSON.parse(localStorage.getItem('jm_history') || '[]');
 
 const saveLocal = () => {
