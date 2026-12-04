@@ -87,3 +87,23 @@ footer p,footer div{color:#c4b28e}
 .category-tile::before{background:linear-gradient(180deg,rgba(10,9,7,.12) 15%,rgba(8,7,5,.82) 100%)}
 .category-tile span{color:#f1d18a}
 @media(max-width:520px){.nav{background:#15120e;border-color:#59472a}}
+
+/* Pokazywanie całych zdjęć produktów */
+.product-image img {
+  object-fit: contain !important;
+  transform: none !important;
+}
+
+.product-card:hover .product-image img {
+  transform: none !important;
+}
+
+/* Całe zdjęcie w szczegółach produktu */
+.detail-layout img {
+  object-fit: contain !important;
+}
+
+/* Całe zdjęcia w koszyku */
+.cart-line img {
+  object-fit: contain !important;
+}
