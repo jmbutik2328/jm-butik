@@ -1,78 +1,877 @@
-const DEMO_PRODUCTS = [
- {id:'demo-1',name:'Płaszcz klasyczny',category:'Okrycia',price:249,image:'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=900&q=85',desc:'Ponadczasowy płaszcz o eleganckim kroju. Idealny na chłodniejsze dni.',tag:'Bestseller',sizes:['S','M','L','XL']},
- {id:'demo-2',name:'Sukienka midi',category:'Sukienki',price:169,image:'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=900&q=85',desc:'Lekka sukienka midi, która sprawdzi się na co dzień i na wyjątkowe okazje.',tag:'Nowość',sizes:['S','M','L']},
- {id:'demo-3',name:'Sweter z miękkiej dzianiny',category:'Bluzki',price:129,image:'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=900&q=85',desc:'Miękki, wygodny sweter do ulubionych zestawów.',sizes:['S','M','L','XL']},
- {id:'demo-4',name:'Kurtka przejściowa',category:'Okrycia',price:219,image:'https://images.unsplash.com/photo-1548126032-079a0fb0099d?auto=format&fit=crop&w=900&q=85',desc:'Lekka kurtka na przejściową pogodę.',sizes:['S','M','L']},
- {id:'demo-5',name:'Sukienka w kwiaty',category:'Sukienki',price:159,image:'https://images.unsplash.com/photo-1612336307429-8a898d10e223?auto=format&fit=crop&w=900&q=85',desc:'Kobiecy fason z delikatnym wzorem.',sizes:['S','M','L','XL']},
- {id:'demo-6',name:'Torebka miejska',category:'Dodatki',price:139,image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=900&q=85',desc:'Praktyczna torebka, która dopełni codzienny zestaw.',sizes:['Uniwersalny']},
- {id:'demo-7',name:'Bluzka basic',category:'Bluzki',price:89,image:'https://images.unsplash.com/photo-1564257577-6a6b1f3a5a1d?auto=format&fit=crop&w=900&q=85',desc:'Prosta baza do wielu stylizacji.',sizes:['S','M','L','XL']},
- {id:'demo-8',name:'Marynarka oversize',category:'Okrycia',price:199,image:'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=900&q=85',desc:'Nowoczesna marynarka o swobodnym kroju.',sizes:['S','M','L']},
- {id:'demo-9',name:'Apaszka satynowa',category:'Dodatki',price:49,image:'https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=900&q=85',desc:'Delikatny dodatek do codziennych i eleganckich stylizacji.',sizes:['Uniwersalny']}
-];
-let products=[...DEMO_PRODUCTS], cart=JSON.parse(localStorage.getItem('jm-cart')||'[]'), activeCategory='Wszystkie';
-const $=s=>document.querySelector(s), money=n=>Number(n||0).toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function mapProduct(p){return {id:p.id,name:p.name,category:p.category||'Dodatki',price:Number(p.price||0),image:p.image_url||p.image||'',desc:p.description||p.desc||'',tag:p.tag||'',sizes:(Array.isArray(p.sizes)?p.sizes:String(p.sizes||'').split(',').map(x=>x.trim()).filter(Boolean)).filter(Boolean).length?(Array.isArray(p.sizes)?p.sizes:String(p.sizes||'').split(',').map(x=>x.trim()).filter(Boolean)):['Uniwersalny']}}
-async function loadProducts(){
- try{
-  if(!window.supabase||!window.JM_SUPABASE_URL||!window.JM_SUPABASE_PUBLISHABLE_KEY) throw new Error('Brak konfiguracji Supabase');
-  const client=window.supabase.createClient(window.JM_SUPABASE_URL,window.JM_SUPABASE_PUBLISHABLE_KEY);
-  const {data,error}=await client.from('producs').select('id,name,description,price,image_url,category,stock,sizes').order('name');
-  if(error) throw error;
-  products=data&&data.length?data.map(mapProduct):[...DEMO_PRODUCTS];
-  window.JM_PRODUCTS_SOURCE=data&&data.length?'supabase':'demo';
- }catch(err){console.warn('Nie udało się pobrać produktów z Supabase:',err.message);products=[...DEMO_PRODUCTS];window.JM_PRODUCTS_SOURCE='demo';}
- renderProducts();renderCart();
+
+'use strict';
+
+/* =====================================================
+   JM BUTIK — GŁÓWNY SYSTEM SKLEPU
+   Produkty: Supabase
+   Koszyk: localStorage
+   Zamówienia: Supabase Edge Function
+===================================================== */
+
+const CONFIG = {
+  table: 'producs',
+  storageKey: 'jm-cart',
+  orderEndpoint:
+    'https://lzzniijivvnhlpbycyij.supabase.co/functions/v1/create-order'
+};
+
+let products = [];
+let cart = [];
+let activeCategory = 'Wszystkie';
+let supabaseClient = null;
+let isLoading = false;
+let isSubmitting = false;
+
+const $ = selector => document.querySelector(selector);
+
+const money = value =>
+  Number(value || 0).toLocaleString('pl-PL', {
+    style: 'currency',
+    currency: 'PLN'
+  });
+
+const esc = value =>
+  String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[char]);
+
+function notify(message) {
+  alert(message);
 }
-function renderProducts(){const term=$('#search').value.toLowerCase();const shown=products.filter(p=>(activeCategory==='Wszystkie'||p.category===activeCategory)&&(p.name.toLowerCase().includes(term)||p.category.toLowerCase().includes(term)));$('#products').innerHTML=shown.map(p=>`<article class="product-card"><div class="product-image" data-detail="${esc(p.id)}"><img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">${p.tag?`<span class="tag">${esc(p.tag)}</span>`:''}<button class="quick-add" data-add="${esc(p.id)}">Dodaj do koszyka +</button></div><div class="product-info"><h3>${esc(p.name)}</h3><p>${money(p.price)}</p></div></article>`).join('')||'<p>Nie znaleziono produktów.</p>';}
-function saveCart(){localStorage.setItem('jm-cart',JSON.stringify(cart));renderCart()}
-function addToCart(id,size){const p=products.find(x=>String(x.id)===String(id));if(!p)return;const chosen=size||(p.sizes&&p.sizes[0])||'Uniwersalny';const key=`${id}-${chosen}`;const found=cart.find(x=>x.key===key);if(found)found.qty++;else cart.push({key,id:String(id),size:chosen,qty:1});saveCart();openCart()}
-function renderCart(){$('#cartCount').textContent=cart.reduce((a,x)=>a+x.qty,0);$('#cartItems').innerHTML=cart.length?cart.map(x=>{const p=products.find(y=>String(y.id)===String(x.id));if(!p)return '';return `<div class="cart-line"><img src="${esc(p.image)}" alt=""><div><h4>${esc(p.name)}</h4><p>${money(p.price)} · ${esc(x.size)}</p><div class="qty"><button data-qty="${esc(x.key)}" data-delta="-1">−</button><span>${x.qty}</span><button data-qty="${esc(x.key)}" data-delta="1">+</button></div></div><button class="remove" data-remove="${esc(x.key)}">Usuń</button></div>`}).join(''):'<p class="empty">Twój koszyk jest pusty.</p>';const total=cart.reduce((a,x)=>a+(products.find(p=>String(p.id)===String(x.id))?.price||0)*x.qty,0);$('#cartTotal').textContent=money(total);$('#checkoutButton').disabled=!cart.length;}
-function openCart(){$('#cartDrawer').classList.add('open');$('#overlay').classList.add('show')}
-function closeCart(){$('#cartDrawer').classList.remove('open');$('#overlay').classList.remove('show')}
-function showDetail(id){const p=products.find(x=>String(x.id)===String(id));if(!p)return;const sizes=p.sizes?.length?p.sizes:['Uniwersalny'];$('#productDetail').innerHTML=`<div class="detail-layout"><img src="${esc(p.image)}" alt="${esc(p.name)}"><div><p class="eyebrow">${esc(p.category)}</p><h2>${esc(p.name)}</h2><p>${esc(p.desc)}</p><div class="detail-price">${money(p.price)}</div><label for="sizeSelect">Wybierz rozmiar</label><select class="size-select" id="sizeSelect">${sizes.map(s=>`<option>${esc(s)}</option>`).join('')}</select><button class="primary full" id="detailAdd">Dodaj do koszyka</button></div></div>`;$('#productDialog').showModal();$('#detailAdd').onclick=()=>{addToCart(id,$('#sizeSelect').value);$('#productDialog').close()}}
-$('#products').addEventListener('click',e=>{const add=e.target.closest('[data-add]'),detail=e.target.closest('[data-detail]');if(add){e.stopPropagation();addToCart(add.dataset.add)}else if(detail)showDetail(detail.dataset.detail)});
-$('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;activeCategory=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderProducts()});
-document.querySelectorAll('.nav [data-filter]').forEach(a=>a.addEventListener('click',()=>{activeCategory=a.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x.dataset.filter===activeCategory));renderProducts()}));
-$('#search').addEventListener('input',renderProducts);$('#openCart').onclick=openCart;$('#closeCart').onclick=closeCart;$('#overlay').onclick=closeCart;$('#closeProduct').onclick=()=>$('#productDialog').close();$('#closeCheckout').onclick=()=>$('#checkoutDialog').close();
-$('#cartItems').addEventListener('click',e=>{const q=e.target.closest('[data-qty]'),r=e.target.closest('[data-remove]');if(q){const x=cart.find(c=>c.key===q.dataset.qty);if(x){x.qty+=Number(q.dataset.delta);if(x.qty<=0)cart=cart.filter(c=>c!==x);saveCart()}}if(r){cart=cart.filter(c=>c.key!==r.dataset.remove);saveCart()}});
 
-$('#checkoutButton').onclick=()=>{closeCart();$('#checkoutDialog').showModal()};
-$('#checkoutForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const button=e.submitter;
-  button.disabled=true;
-  button.textContent='Wysyłanie...';
-  try{
-    const form=Object.fromEntries(new FormData(e.target).entries());
-    const items=cart.map(x=>{
-      const p=products.find(y=>String(y.id)===String(x.id));
-      return {id:String(x.id),name:p?.name||'Produkt',price:Number(p?.price||0),size:x.size,quantity:x.qty};
-    });
-    const total=items.reduce((sum,x)=>sum+x.price*x.quantity,0);
-    const response=await fetch('https://lzzniijivvnhlpbycyij.supabase.co/functions/v1/create-order',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({...form,items,total})
-    });
-    const result=await response.json();
-    if(!response.ok||!result.success) throw new Error(result.error||'Nie udało się wysłać zamówienia');
-    $('#successText').textContent=`Zamówienie testowe nr ${result.order.id} zostało zapisane.`;
-    $('#checkoutDialog').close();
-    $('#successDialog').showModal();
-    cart=[];
-    saveCart();
-    e.target.reset();
-  }catch(err){
-    alert('Błąd składania zamówienia: '+err.message);
-  }finally{
-    button.disabled=false;
-    button.textContent='Złóż testowe zamówienie';
+function getStock(product) {
+  return Math.max(0, Number(product.stock ?? 0));
+}
+
+function getProduct(id) {
+  return products.find(
+    product => String(product.id) === String(id)
+  );
+}
+
+function getCartQuantity(productId) {
+  return cart
+    .filter(item => String(item.id) === String(productId))
+    .reduce((sum, item) => sum + Number(item.qty || 0), 0);
+}
+
+/* =====================================================
+   1. KOSZYK — ZAPIS I ODCZYT
+===================================================== */
+
+function loadCart() {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(CONFIG.storageKey) || '[]'
+    );
+
+    cart = Array.isArray(saved)
+      ? saved
+          .filter(item =>
+            item &&
+            item.id != null &&
+            item.key &&
+            Number.isInteger(Number(item.qty)) &&
+            Number(item.qty) > 0
+          )
+          .map(item => ({
+            key: String(item.key),
+            id: String(item.id),
+            size: String(item.size || 'Uniwersalny'),
+            qty: Number(item.qty)
+          }))
+      : [];
+
+  } catch (error) {
+    console.error('Błąd odczytu koszyka:', error);
+    cart = [];
   }
-});
-$('#finishOrder').onclick=()=>$('#successDialog').close();
-$('#mobileMenu').onclick=()=>$('#nav').classList.toggle('open');
-$('#year').textContent=new Date().getFullYear();
+}
 
-document.querySelectorAll('[data-category-link]').forEach(tile=>tile.addEventListener('click',()=>{activeCategory=tile.dataset.categoryLink;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x.dataset.filter===activeCategory));renderProducts()}));
-renderProducts();renderCart();loadProducts();
+function saveCart() {
+  try {
+    localStorage.setItem(
+      CONFIG.storageKey,
+      JSON.stringify(cart)
+    );
+  } catch (error) {
+    console.error('Nie udało się zapisać koszyka:', error);
+    notify('Nie udało się zapisać koszyka.');
+  }
+
+  renderCart();
+}
+
+function validateCart() {
+  const cleaned = [];
+
+  for (const item of cart) {
+    const product = getProduct(item.id);
+
+    if (!product) continue;
+
+    const stock = getStock(product);
+    const alreadyAdded = cleaned
+      .filter(x => x.id === item.id)
+      .reduce((sum, x) => sum + x.qty, 0);
+
+    const available = Math.max(0, stock - alreadyAdded);
+    const quantity = Math.min(item.qty, available);
+
+    if (quantity > 0) {
+      cleaned.push({
+        ...item,
+        qty: quantity
+      });
+    }
+  }
+
+  cart = cleaned;
+}
+
+/* =====================================================
+   2. SUPABASE — POŁĄCZENIE
+===================================================== */
+
+function connectSupabase() {
+  const url = window.JM_SUPABASE_URL;
+  const key = window.JM_SUPABASE_PUBLISHABLE_KEY;
+
+  if (!window.supabase) {
+    throw new Error('Nie załadowano biblioteki Supabase.');
+  }
+
+  if (!url || !key) {
+    throw new Error('Brakuje konfiguracji Supabase.');
+  }
+
+  supabaseClient = window.supabase.createClient(url, key);
+
+  return supabaseClient;
+}
+
+/* =====================================================
+   3. PRODUKTY — NORMALIZACJA
+===================================================== */
+
+function mapProduct(product) {
+  let sizes = product.sizes;
+
+  if (typeof sizes === 'string') {
+    sizes = sizes.split(',').map(size => size.trim());
+  }
+
+  if (!Array.isArray(sizes)) {
+    sizes = ['Uniwersalny'];
+  }
+
+  sizes = sizes.filter(Boolean);
+
+  return {
+    id: String(product.id),
+    name: String(product.name || 'Produkt'),
+    category: String(product.category || 'Dodatki'),
+    price: Number(product.price || 0),
+    image: String(product.image_url || ''),
+    desc: String(product.description || ''),
+    stock: Math.max(0, Number(product.stock ?? 0)),
+    sizes: sizes.length ? sizes : ['Uniwersalny'],
+    tag: String(product.tag || '')
+  };
+}
+
+/* =====================================================
+   4. POBIERANIE PRODUKTÓW
+===================================================== */
+
+async function loadProducts() {
+  if (isLoading) return;
+
+  isLoading = true;
+
+  const container = $('#products');
+
+  if (container) {
+    container.innerHTML = '<p>Ładowanie produktów...</p>';
+  }
+
+  try {
+    const client = supabaseClient || connectSupabase();
+
+    const { data, error } = await client
+      .from(CONFIG.table)
+      .select(
+        'id,name,description,price,image_url,category,stock,sizes'
+      )
+      .order('name', { ascending: true });
+
+    if (error) throw error;
+
+    products = (data || []).map(mapProduct);
+
+    validateCart();
+    saveCart();
+
+    window.JM_PRODUCTS_SOURCE = 'supabase';
+
+    renderFilters();
+    renderProducts();
+    renderCart();
+
+  } catch (error) {
+    console.error('Błąd pobierania produktów:', error);
+
+    products = [];
+
+    window.JM_PRODUCTS_SOURCE = 'error';
+
+    if (container) {
+      container.innerHTML =
+        '<p>Nie udało się pobrać produktów. Spróbuj ponownie później.</p>';
+    }
+
+    renderCart();
+
+  } finally {
+    isLoading = false;
+  }
+}
+
+/* =====================================================
+   5. KATEGORIE
+===================================================== */
+
+function renderFilters() {
+  const filters = $('#filters');
+
+  if (!filters) return;
+
+  const categories = [
+    'Wszystkie',
+    ...new Set(products.map(product => product.category))
+  ];
+
+  filters.innerHTML = categories.map(category => `
+    <button
+      class="filter ${category === activeCategory ? 'active' : ''}"
+      data-filter="${esc(category)}"
+      type="button"
+    >
+      ${esc(category)}
+    </button>
+  `).join('');
+}
+
+/* =====================================================
+   6. WYŚWIETLANIE PRODUKTÓW
+===================================================== */
+
+function renderProducts() {
+  const container = $('#products');
+  if (!container) return;
+
+  const search = ($('#search')?.value || '')
+    .trim()
+    .toLowerCase();
+
+  const shown = products.filter(product => {
+    const matchesCategory =
+      activeCategory === 'Wszystkie' ||
+      product.category === activeCategory;
+
+    const matchesSearch =
+      product.name.toLowerCase().includes(search) ||
+      product.category.toLowerCase().includes(search);
+
+    return matchesCategory && matchesSearch;
+  });
+
+  if (!shown.length) {
+    container.innerHTML = `
+      <p class="empty">
+        ${products.length
+          ? 'Nie znaleziono produktów.'
+          : 'Aktualnie brak dostępnych produktów.'}
+      </p>
+    `;
+    return;
+  }
+
+  container.innerHTML = shown.map(product => {
+    const available = getStock(product);
+    const soldOut = available <= 0;
+
+    return `
+      <article class="product-card">
+        <div
+          class="product-image"
+          data-detail="${esc(product.id)}"
+        >
+          <img
+            src="${esc(product.image)}"
+            alt="${esc(product.name)}"
+            loading="lazy"
+          >
+
+          ${product.tag
+            ? `<span class="tag">${esc(product.tag)}</span>`
+            : ''}
+
+          ${soldOut
+            ? '<span class="tag">Wyprzedany</span>'
+            : ''}
+
+          <button
+            class="quick-add"
+            data-add="${esc(product.id)}"
+            type="button"
+            ${soldOut ? 'disabled' : ''}
+          >
+            ${soldOut ? 'Wyprzedany' : 'Dodaj do koszyka +'}
+          </button>
+        </div>
+
+        <div class="product-info">
+          <h3>${esc(product.name)}</h3>
+          <p>${money(product.price)}</p>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+/* =====================================================
+   7. DODAWANIE DO KOSZYKA
+===================================================== */
+
+function addToCart(id, size) {
+  const product = getProduct(id);
+
+  if (!product) {
+    notify('Nie znaleziono produktu.');
+    return;
+  }
+
+  const stock = getStock(product);
+  const quantity = getCartQuantity(id);
+
+  if (quantity >= stock) {
+    notify('Nie ma już większej liczby sztuk tego produktu.');
+    return;
+  }
+
+  const chosenSize =
+    size || product.sizes[0] || 'Uniwersalny';
+
+  if (!product.sizes.includes(chosenSize)) {
+    notify('Wybrany rozmiar jest niedostępny.');
+    return;
+  }
+
+  const key = `${id}-${chosenSize}`;
+
+  const existing = cart.find(item => item.key === key);
+
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    cart.push({
+      key,
+      id: String(id),
+      size: chosenSize,
+      qty: 1
+    });
+  }
+
+  saveCart();
+  openCart();
+}
+
+/* =====================================================
+   8. ZMIANA ILOŚCI PRODUKTÓW
+===================================================== */
+
+function changeQuantity(key, delta) {
+  const item = cart.find(x => x.key === key);
+
+  if (!item) return;
+
+  if (delta > 0) {
+    const product = getProduct(item.id);
+
+    if (!product) return;
+
+    if (getCartQuantity(item.id) >= getStock(product)) {
+      notify('Osiągnięto maksymalną dostępną ilość.');
+      return;
+    }
+  }
+
+  item.qty += delta;
+
+  if (item.qty <= 0) {
+    cart = cart.filter(x => x.key !== key);
+  }
+
+  saveCart();
+}
+
+function removeFromCart(key) {
+  cart = cart.filter(item => item.key !== key);
+  saveCart();
+}
+
+/* =====================================================
+   9. WYŚWIETLANIE KOSZYKA
+===================================================== */
+
+function renderCart() {
+  const container = $('#cartItems');
+  const count = $('#cartCount');
+  const totalElement = $('#cartTotal');
+  const checkoutButton = $('#checkoutButton');
+
+  if (!container) return;
+
+  const totalQuantity = cart.reduce(
+    (sum, item) => sum + item.qty,
+    0
+  );
+
+  if (count) count.textContent = totalQuantity;
+
+  if (!cart.length) {
+    container.innerHTML =
+      '<p class="empty">Twój koszyk jest pusty.</p>';
+
+    if (totalElement) totalElement.textContent = money(0);
+    if (checkoutButton) checkoutButton.disabled = true;
+
+    return;
+  }
+
+  let total = 0;
+
+  container.innerHTML = cart.map(item => {
+    const product = getProduct(item.id);
+
+    if (!product) return '';
+
+    total += product.price * item.qty;
+
+    const maxReached =
+      getCartQuantity(item.id) >= getStock(product);
+
+    return `
+      <div class="cart-line">
+        <img
+          src="${esc(product.image)}"
+          alt="${esc(product.name)}"
+        >
+
+        <div>
+          <h4>${esc(product.name)}</h4>
+
+          <p>
+            ${money(product.price)} · ${esc(item.size)}
+          </p>
+
+          <div class="qty">
+            <button
+              type="button"
+              data-qty="${esc(item.key)}"
+              data-delta="-1"
+              aria-label="Zmniejsz ilość"
+            >−</button>
+
+            <span>${item.qty}</span>
+
+            <button
+              type="button"
+              data-qty="${esc(item.key)}"
+              data-delta="1"
+              aria-label="Zwiększ ilość"
+              ${maxReached ? 'disabled' : ''}
+            >+</button>
+          </div>
+        </div>
+
+        <button
+          class="remove"
+          type="button"
+          data-remove="${esc(item.key)}"
+        >
+          Usuń
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  if (totalElement) {
+    totalElement.textContent = money(total);
+  }
+
+  if (checkoutButton) {
+    checkoutButton.disabled = !cart.length;
+  }
+}
+
+/* =====================================================
+   10. SZCZEGÓŁY PRODUKTU
+===================================================== */
+
+function showDetail(id) {
+  const product = getProduct(id);
+
+  if (!product) return;
+
+  const dialog = $('#productDialog');
+  const container = $('#productDetail');
+
+  if (!dialog || !container) return;
+
+  const available = getStock(product);
+
+  container.innerHTML = `
+    <div class="detail-layout">
+
+      <img
+        src="${esc(product.image)}"
+        alt="${esc(product.name)}"
+      >
+
+      <div>
+        <p class="eyebrow">${esc(product.category)}</p>
+
+        <h2>${esc(product.name)}</h2>
+
+        <p>${esc(product.desc)}</p>
+
+        <div class="detail-price">
+          ${money(product.price)}
+        </div>
+
+        <p>
+          Dostępność: ${available > 0
+            ? `${available} szt.`
+            : 'Wyprzedany'}
+        </p>
+
+        <label for="sizeSelect">
+          Wybierz rozmiar
+        </label>
+
+        <select
+          class="size-select"
+          id="sizeSelect"
+        >
+          ${product.sizes.map(size => `
+            <option value="${esc(size)}">
+              ${esc(size)}
+            </option>
+          `).join('')}
+        </select>
+
+        <button
+          class="primary full"
+          id="detailAdd"
+          type="button"
+          ${available <= 0 ? 'disabled' : ''}
+        >
+          ${available > 0
+            ? 'Dodaj do koszyka'
+            : 'Wyprzedany'}
+        </button>
+      </div>
+
+    </div>
+  `;
+
+  dialog.showModal();
+
+  const addButton = $('#detailAdd');
+
+  if (addButton) {
+    addButton.onclick = () => {
+      const size = $('#sizeSelect')?.value;
+
+      addToCart(id, size);
+
+      if (getCartQuantity(id) > 0) {
+        dialog.close();
+      }
+    };
+  }
+}
+
+/* =====================================================
+   11. KOSZYK — OTWIERANIE I ZAMYKANIE
+===================================================== */
+
+function openCart() {
+  $('#cartDrawer')?.classList.add('open');
+  $('#overlay')?.classList.add('show');
+}
+
+function closeCart() {
+  $('#cartDrawer')?.classList.remove('open');
+  $('#overlay')?.classList.remove('show');
+}
+
+/* =====================================================
+   12. WALIDACJA ZAMÓWIENIA
+===================================================== */
+
+function validateOrder() {
+  if (!cart.length) {
+    throw new Error('Twój koszyk jest pusty.');
+  }
+
+  for (const item of cart) {
+    const product = getProduct(item.id);
+
+    if (!product) {
+      throw new Error('Jeden z produktów nie jest już dostępny.');
+    }
+
+    if (item.qty > getStock(product)) {
+      throw new Error(
+        `Niewystarczająca ilość produktu: ${product.name}`
+      );
+    }
+
+    if (!product.sizes.includes(item.size)) {
+      throw new Error('Wybrany rozmiar nie jest dostępny.');
+    }
+  }
+}
+
+/* =====================================================
+   13. SKŁADANIE ZAMÓWIENIA
+===================================================== */
+
+async function submitOrder(event) {
+  event.preventDefault();
+
+  if (isSubmitting) return;
+
+  const formElement = event.target;
+  const button = event.submitter;
+
+  if (!button) return;
+
+  isSubmitting = true;
+
+  const oldText = button.textContent;
+
+  button.disabled = true;
+  button.textContent = 'Wysyłanie zamówienia...';
+
+  try {
+    validateOrder();
+
+    const form = Object.fromEntries(
+      new FormData(formElement).entries()
+    );
+
+    const items = cart.map(item => {
+      const product = getProduct(item.id);
+
+      return {
+        id: String(product.id),
+        name: product.name,
+        price: Number(product.price),
+        size: item.size,
+        quantity: item.qty
+      };
+    });
+
+    const total = items.reduce(
+      (sum, item) =>
+        sum + item.price * item.quantity,
+      0
+    );
+
+    const response = await fetch(CONFIG.orderEndpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        ...form,
+        items,
+        total
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(
+        result.error || 'Nie udało się złożyć zamówienia.'
+      );
+    }
+
+    const orderId = result.order?.id;
+
+    $('#successText').textContent =
+      `Zamówienie nr ${orderId || ''} zostało zapisane.`;
+
+    $('#checkoutDialog')?.close();
+    $('#successDialog')?.showModal();
+
+    cart = [];
+    saveCart();
+
+    formElement.reset();
+
+  } catch (error) {
+    console.error('Błąd zamówienia:', error);
+
+    notify(
+      'Nie udało się złożyć zamówienia: ' +
+      error.message
+    );
+
+  } finally {
+    isSubmitting = false;
+    button.disabled = false;
+    button.textContent = oldText;
+  }
+}
+
+/* =====================================================
+   14. OBSŁUGA WYDARZEŃ
+===================================================== */
+
+function initializeEvents() {
+
+  $('#products')?.addEventListener('click', event => {
+    const add = event.target.closest('[data-add]');
+    const detail = event.target.closest('[data-detail]');
+
+    if (add) {
+      event.stopPropagation();
+      addToCart(add.dataset.add);
+      return;
+    }
+
+    if (detail) {
+      showDetail(detail.dataset.detail);
+    }
+  });
+
+  $('#filters')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-filter]');
+
+    if (!button) return;
+
+    activeCategory = button.dataset.filter;
+
+    renderFilters();
+    renderProducts();
+  });
+
+  document.querySelectorAll('.nav [data-filter]')
+    .forEach(link => {
+      link.addEventListener('click', () => {
+        activeCategory = link.dataset.filter;
+        renderFilters();
+        renderProducts();
+      });
+    });
+
+  $('#search')?.addEventListener('input', renderProducts);
+
+  $('#cartItems')?.addEventListener('click', event => {
+    const quantityButton = event.target.closest('[data-qty]');
+    const removeButton = event.target.closest('[data-remove]');
+
+    if (quantityButton) {
+      changeQuantity(
+        quantityButton.dataset.qty,
+        Number(quantityButton.dataset.delta)
+      );
+    }
+
+    if (removeButton) {
+      removeFromCart(removeButton.dataset.remove);
+    }
+  });
+
+  $('#openCart')?.addEventListener('click', openCart);
+  $('#closeCart')?.addEventListener('click', closeCart);
+  $('#overlay')?.addEventListener('click', closeCart);
+
+  $('#closeProduct')?.addEventListener('click', () => {
+    $('#productDialog')?.close();
+  });
+
+  $('#closeCheckout')?.addEventListener('click', () => {
+    $('#checkoutDialog')?.close();
+  });
+
+  $('#checkoutButton')?.addEventListener('click', () => {
+    try {
+      validateOrder();
+
+      closeCart();
+      $('#checkoutDialog')?.showModal();
+
+    } catch (error) {
+      notify(error.message);
+    }
+  });
+
+  $('#checkoutForm')?.addEventListener(
+    'submit',
+    submitOrder
+  );
+
+  $('#finishOrder')?.addEventListener('click', () => {
+    $('#successDialog')?.close();
+  });
+
+  $('#mobileMenu')?.addEventListener('click', () => {
+    $('#nav')?.classList.toggle('open');
+  });
+
+  document.querySelectorAll('[data-category-link]')
+    .forEach(tile => {
+      tile.addEventListener('click', () => {
+        activeCategory = tile.dataset.categoryLink;
+        renderFilters();
+        renderProducts();
+      });
+    });
+}
+
+/* =====================================================
+   15. URUCHOMIENIE SKLEPU
+===================================================== */
+
+async function initializeStore() {
+  loadCart();
+  initializeEvents();
+
+  if ($('#year')) {
+    $('#year').textContent = new Date().getFullYear();
+  }
+
+  renderCart();
+
+  await loadProducts();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener(
+    'DOMContentLoaded',
+    initializeStore
+  );
+} else {
+  initializeStore();
+}
