@@ -774,7 +774,17 @@ function handleInpostPointSelection(point) {
 ===================================================== */
 
 function initializeEvents() {
+  const deliverySelect = $('#delivery');
+  const lockerSection = $('#lockerSection');
 
+  if (deliverySelect && lockerSection) {
+    const updateDeliverySection = () => {
+      lockerSection.hidden = deliverySelect.value !== 'inpost_locker';
+    };
+
+    deliverySelect.addEventListener('change', updateDeliverySection);
+    updateDeliverySection();
+  }
   $('#products')?.addEventListener('click', event => {
     const add = event.target.closest('[data-add]');
     const detail = event.target.closest('[data-detail]');
