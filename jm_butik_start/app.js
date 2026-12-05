@@ -2,10 +2,11 @@
 'use strict';
 
 /* =====================================================
-   JM BUTIK — GŁÓWNY SYSTEM SKLEPU
+   JM MODA — GŁÓWNY SYSTEM SKLEPU
    Produkty: Supabase
    Koszyk: localStorage
    Zamówienia: Supabase Edge Function
+   Dostawa: InPost
 ===================================================== */
 
 const CONFIG = {
@@ -43,14 +44,14 @@ function notify(message) {
   alert(message);
 }
 
-function getStock(product) {
-  return Math.max(0, Number(product.stock ?? 0));
-}
-
 function getProduct(id) {
   return products.find(
     product => String(product.id) === String(id)
   );
+}
+
+function getStock(product) {
+  return Math.max(0, Number(product?.stock ?? 0));
 }
 
 function getCartQuantity(productId) {
@@ -60,7 +61,7 @@ function getCartQuantity(productId) {
 }
 
 /* =====================================================
-   1. KOSZYK — ZAPIS I ODCZYT
+   1. KOSZYK
 ===================================================== */
 
 function loadCart() {
@@ -99,7 +100,7 @@ function saveCart() {
       JSON.stringify(cart)
     );
   } catch (error) {
-    console.error('Nie udało się zapisać koszyka:', error);
+    console.error('Błąd zapisu koszyka:', error);
     notify('Nie udało się zapisać koszyka.');
   }
 
@@ -114,12 +115,15 @@ function validateCart() {
 
     if (!product) continue;
 
-    const stock = getStock(product);
     const alreadyAdded = cleaned
       .filter(x => x.id === item.id)
       .reduce((sum, x) => sum + x.qty, 0);
 
-    const available = Math.max(0, stock - alreadyAdded);
+    const available = Math.max(
+      0,
+      getStock(product) - alreadyAdded
+    );
+
     const quantity = Math.min(item.qty, available);
 
     if (quantity > 0) {
@@ -134,7 +138,7 @@ function validateCart() {
 }
 
 /* =====================================================
-   2. SUPABASE — POŁĄCZENIE
+   2. SUPABASE
 ===================================================== */
 
 function connectSupabase() {
@@ -155,14 +159,18 @@ function connectSupabase() {
 }
 
 /* =====================================================
-   3. PRODUKTY — NORMALIZACJA
+   3. PRODUKTY
 ===================================================== */
 
 function mapProduct(product) {
   let sizes = product.sizes;
 
   if (typeof sizes === 'string') {
-    sizes = sizes.split(',').map(size => size.trim());
+    try {
+      sizes = JSON.parse(sizes);
+    } catch {
+      sizes = sizes.split(',').map(size => size.trim());
+    }
   }
 
   if (!Array.isArray(sizes)) {
@@ -183,10 +191,6 @@ function mapProduct(product) {
     tag: String(product.tag || '')
   };
 }
-
-/* =====================================================
-   4. POBIERANIE PRODUKTÓW
-===================================================== */
 
 async function loadProducts() {
   if (isLoading) return;
@@ -226,7 +230,6 @@ async function loadProducts() {
     console.error('Błąd pobierania produktów:', error);
 
     products = [];
-
     window.JM_PRODUCTS_SOURCE = 'error';
 
     if (container) {
@@ -242,7 +245,7 @@ async function loadProducts() {
 }
 
 /* =====================================================
-   5. KATEGORIE
+   4. KATEGORIE
 ===================================================== */
 
 function renderFilters() {
@@ -267,11 +270,12 @@ function renderFilters() {
 }
 
 /* =====================================================
-   6. WYŚWIETLANIE PRODUKTÓW
+   5. WYŚWIETLANIE PRODUKTÓW
 ===================================================== */
 
 function renderProducts() {
   const container = $('#products');
+
   if (!container) return;
 
   const search = ($('#search')?.value || '')
@@ -285,7 +289,8 @@ function renderProducts() {
 
     const matchesSearch =
       product.name.toLowerCase().includes(search) ||
-      product.category.toLowerCase().includes(search);
+      product.category.toLowerCase().includes(search) ||
+      product.desc.toLowerCase().includes(search);
 
     return matchesCategory && matchesSearch;
   });
@@ -302,8 +307,7 @@ function renderProducts() {
   }
 
   container.innerHTML = shown.map(product => {
-    const available = getStock(product);
-    const soldOut = available <= 0;
+    const soldOut = getStock(product) <= 0;
 
     return `
       <article class="product-card">
@@ -345,7 +349,7 @@ function renderProducts() {
 }
 
 /* =====================================================
-   7. DODAWANIE DO KOSZYKA
+   6. DODAWANIE DO KOSZYKA
 ===================================================== */
 
 function addToCart(id, size) {
@@ -353,15 +357,12 @@ function addToCart(id, size) {
 
   if (!product) {
     notify('Nie znaleziono produktu.');
-    return;
+    return false;
   }
 
-  const stock = getStock(product);
-  const quantity = getCartQuantity(id);
-
-  if (quantity >= stock) {
+  if (getCartQuantity(id) >= getStock(product)) {
     notify('Nie ma już większej liczby sztuk tego produktu.');
-    return;
+    return false;
   }
 
   const chosenSize =
@@ -369,11 +370,10 @@ function addToCart(id, size) {
 
   if (!product.sizes.includes(chosenSize)) {
     notify('Wybrany rozmiar jest niedostępny.');
-    return;
+    return false;
   }
 
   const key = `${id}-${chosenSize}`;
-
   const existing = cart.find(item => item.key === key);
 
   if (existing) {
@@ -389,10 +389,12 @@ function addToCart(id, size) {
 
   saveCart();
   openCart();
+
+  return true;
 }
 
 /* =====================================================
-   8. ZMIANA ILOŚCI PRODUKTÓW
+   7. ZMIANA ILOŚCI
 ===================================================== */
 
 function changeQuantity(key, delta) {
@@ -426,7 +428,7 @@ function removeFromCart(key) {
 }
 
 /* =====================================================
-   9. WYŚWIETLANIE KOSZYKA
+   8. WYŚWIETLANIE KOSZYKA
 ===================================================== */
 
 function renderCart() {
@@ -521,7 +523,7 @@ function renderCart() {
 }
 
 /* =====================================================
-   10. SZCZEGÓŁY PRODUKTU
+   9. SZCZEGÓŁY PRODUKTU
 ===================================================== */
 
 function showDetail(id) {
@@ -538,7 +540,6 @@ function showDetail(id) {
 
   container.innerHTML = `
     <div class="detail-layout">
-
       <img
         src="${esc(product.image)}"
         alt="${esc(product.name)}"
@@ -556,19 +557,15 @@ function showDetail(id) {
         </div>
 
         <p>
-          Dostępność: ${available > 0
-            ? `${available} szt.`
-            : 'Wyprzedany'}
+          Dostępność:
+          ${available > 0 ? `${available} szt.` : 'Wyprzedany'}
         </p>
 
         <label for="sizeSelect">
           Wybierz rozmiar
         </label>
 
-        <select
-          class="size-select"
-          id="sizeSelect"
-        >
+        <select class="size-select" id="sizeSelect">
           ${product.sizes.map(size => `
             <option value="${esc(size)}">
               ${esc(size)}
@@ -582,34 +579,25 @@ function showDetail(id) {
           type="button"
           ${available <= 0 ? 'disabled' : ''}
         >
-          ${available > 0
-            ? 'Dodaj do koszyka'
-            : 'Wyprzedany'}
+          ${available > 0 ? 'Dodaj do koszyka' : 'Wyprzedany'}
         </button>
       </div>
-
     </div>
   `;
 
   dialog.showModal();
 
-  const addButton = $('#detailAdd');
+  $('#detailAdd')?.addEventListener('click', () => {
+    const size = $('#sizeSelect')?.value;
 
-  if (addButton) {
-    addButton.onclick = () => {
-      const size = $('#sizeSelect')?.value;
-
-      addToCart(id, size);
-
-      if (getCartQuantity(id) > 0) {
-        dialog.close();
-      }
-    };
-  }
+    if (addToCart(id, size)) {
+      dialog.close();
+    }
+  }, { once: true });
 }
 
 /* =====================================================
-   11. KOSZYK — OTWIERANIE I ZAMYKANIE
+   10. OTWIERANIE I ZAMYKANIE KOSZYKA
 ===================================================== */
 
 function openCart() {
@@ -623,20 +611,28 @@ function closeCart() {
 }
 
 /* =====================================================
-   12. WALIDACJA ZAMÓWIENIA
+   11. WALIDACJA ZAMÓWIENIA
 ===================================================== */
 
 function validateOrder() {
   if (!cart.length) {
     throw new Error('Twój koszyk jest pusty.');
+  }
+
   const delivery = $('#delivery')?.value;
 
-if (
-  delivery === 'inpost_locker' &&
-  !document.querySelector('[name="pickupPointId"]')?.value
-) {
-  throw new Error('Wybierz paczkomat InPost przed złożeniem zamówienia.');
-}
+  if (!delivery) {
+    throw new Error('Wybierz sposób dostawy.');
+  }
+
+  if (
+    delivery === 'inpost_locker' &&
+    !document.querySelector('[name="pickupPointId"]')?.value
+  ) {
+    throw new Error('Wybierz paczkomat InPost przed złożeniem zamówienia.');
+  }
+
+  const quantities = new Map();
 
   for (const item of cart) {
     const product = getProduct(item.id);
@@ -645,20 +641,29 @@ if (
       throw new Error('Jeden z produktów nie jest już dostępny.');
     }
 
-    if (item.qty > getStock(product)) {
+    if (!product.sizes.includes(item.size)) {
+      throw new Error('Wybrany rozmiar nie jest dostępny.');
+    }
+
+    quantities.set(
+      item.id,
+      (quantities.get(item.id) || 0) + item.qty
+    );
+  }
+
+  for (const [id, quantity] of quantities) {
+    const product = getProduct(id);
+
+    if (quantity > getStock(product)) {
       throw new Error(
         `Niewystarczająca ilość produktu: ${product.name}`
       );
-    }
-
-    if (!product.sizes.includes(item.size)) {
-      throw new Error('Wybrany rozmiar nie jest dostępny.');
     }
   }
 }
 
 /* =====================================================
-   13. SKŁADANIE ZAMÓWIENIA
+   12. SKŁADANIE ZAMÓWIENIA
 ===================================================== */
 
 async function submitOrder(event) {
@@ -667,7 +672,8 @@ async function submitOrder(event) {
   if (isSubmitting) return;
 
   const formElement = event.target;
-  const button = event.submitter;
+  const button = event.submitter ||
+    formElement.querySelector('[type="submit"]');
 
   if (!button) return;
 
@@ -680,6 +686,10 @@ async function submitOrder(event) {
 
   try {
     validateOrder();
+
+    if (!formElement.reportValidity()) {
+      return;
+    }
 
     const form = Object.fromEntries(
       new FormData(formElement).entries()
@@ -715,7 +725,13 @@ async function submitOrder(event) {
       })
     });
 
-    const result = await response.json();
+    let result;
+
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error('Serwer zwrócił nieprawidłową odpowiedź.');
+    }
 
     if (!response.ok || !result.success) {
       throw new Error(
@@ -735,6 +751,8 @@ async function submitOrder(event) {
     saveCart();
 
     formElement.reset();
+    clearPickupPoint();
+    updateDeliverySection();
 
   } catch (error) {
     console.error('Błąd zamówienia:', error);
@@ -750,7 +768,40 @@ async function submitOrder(event) {
     button.textContent = oldText;
   }
 }
-function handleInpostPointSelection(point) {
+
+/* =====================================================
+   13. INPOST — WYBÓR PACZKOMATU
+===================================================== */
+
+function clearPickupPoint() {
+  const fields = [
+    'pickupPointId',
+    'pickupPointName',
+    'pickupPointAddress',
+    'pickupPointLat',
+    'pickupPointLng'
+  ];
+
+  fields.forEach(name => {
+    const field = document.querySelector(
+      `[name="${name}"]`
+    );
+
+    if (field) field.value = '';
+  });
+
+  const selected = $('#selectedPickupPoint');
+
+  if (selected) {
+    selected.textContent = 'Nie wybrano jeszcze paczkomatu.';
+  }
+}
+
+function handleInpostPointSelection(eventOrPoint) {
+  const point = eventOrPoint?.detail || eventOrPoint;
+
+  if (!point) return;
+
   const address = point.address || {};
   const details = point.address_details || {};
 
@@ -765,33 +816,59 @@ function handleInpostPointSelection(point) {
     details.city
   ].filter(Boolean).join(', ');
 
-  document.querySelector('[name="pickupPointId"]').value = point.name || '';
-  document.querySelector('[name="pickupPointName"]').value = point.name || '';
-  document.querySelector('[name="pickupPointAddress"]').value = addressText;
-  document.querySelector('[name="pickupPointLat"]').value =
-    point.location ? point.location.latitude : '';
-  document.querySelector('[name="pickupPointLng"]').value =
-    point.location ? point.location.longitude : '';
+  const values = {
+    pickupPointId: point.name || point.id || '',
+    pickupPointName: point.name || '',
+    pickupPointAddress: addressText,
+    pickupPointLat: point.location?.latitude ?? '',
+    pickupPointLng: point.location?.longitude ?? ''
+  };
 
-  document.querySelector('#selectedPickupPoint').textContent =
-    'Wybrany paczkomat: ' + point.name + ' — ' + addressText;
+  Object.entries(values).forEach(([name, value]) => {
+    const field = document.querySelector(
+      `[name="${name}"]`
+    );
+
+    if (field) field.value = value;
+  });
+
+  const selected = $('#selectedPickupPoint');
+
+  if (selected) {
+    selected.textContent =
+      `Wybrany paczkomat: ${point.name || point.id} — ${addressText}`;
+  }
 }
+
+/* Geowidget wywołuje tę funkcję przez onpoint. */
+window.handleInpostPointSelection =
+  handleInpostPointSelection;
+
 /* =====================================================
-   14. OBSŁUGA WYDARZEŃ
+   14. OBSŁUGA DOSTAWY
 ===================================================== */
 
-function initializeEvents() {
+function updateDeliverySection() {
   const deliverySelect = $('#delivery');
   const lockerSection = $('#lockerSection');
 
-  if (deliverySelect && lockerSection) {
-    const updateDeliverySection = () => {
-      lockerSection.hidden = deliverySelect.value !== 'inpost_locker';
-    };
+  if (!deliverySelect || !lockerSection) return;
 
-    deliverySelect.addEventListener('change', updateDeliverySection);
-    updateDeliverySection();
+  const isLocker =
+    deliverySelect.value === 'inpost_locker';
+
+  lockerSection.hidden = !isLocker;
+
+  if (!isLocker) {
+    clearPickupPoint();
   }
+}
+
+/* =====================================================
+   15. OBSŁUGA ZDARZEŃ
+===================================================== */
+
+function initializeEvents() {
   $('#products')?.addEventListener('click', event => {
     const add = event.target.closest('[data-add]');
     const detail = event.target.closest('[data-detail]');
@@ -858,20 +935,24 @@ function initializeEvents() {
   });
 
   $('#checkoutButton')?.addEventListener('click', () => {
-    try {
-      validateOrder();
-
-      closeCart();
-      $('#checkoutDialog')?.showModal();
-
-    } catch (error) {
-      notify(error.message);
+    if (!cart.length) {
+      notify('Twój koszyk jest pusty.');
+      return;
     }
+
+    closeCart();
+    updateDeliverySection();
+    $('#checkoutDialog')?.showModal();
   });
 
   $('#checkoutForm')?.addEventListener(
     'submit',
     submitOrder
+  );
+
+  $('#delivery')?.addEventListener(
+    'change',
+    updateDeliverySection
   );
 
   $('#finishOrder')?.addEventListener('click', () => {
@@ -893,7 +974,7 @@ function initializeEvents() {
 }
 
 /* =====================================================
-   15. URUCHOMIENIE SKLEPU
+   16. URUCHOMIENIE SKLEPU
 ===================================================== */
 
 async function initializeStore() {
@@ -904,6 +985,7 @@ async function initializeStore() {
     $('#year').textContent = new Date().getFullYear();
   }
 
+  updateDeliverySection();
   renderCart();
 
   await loadProducts();
