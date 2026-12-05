@@ -138,12 +138,15 @@
           <input name="city" required autocomplete="address-level2">
         </label>
         <label>Sposób dostawy
-          <select name="delivery">
-            <option value="Kurier">Kurier</option>
-            <option value="Paczkomat">Paczkomat — do ustalenia</option>
-            <option value="Poczta Polska">Poczta Polska</option>
-          </select>
-        </label>
+          
+<label>
+  Sposób dostawy
+  <select name="delivery" required>
+    <option value="inpost_courier">Kurier InPost</option>
+    <option value="inpost_locker">Paczkomat InPost</option>
+  </select>
+</label>
+           
         <label class="wide">Uwagi do zamówienia
           <textarea name="notes" rows="2"></textarea>
         </label>
