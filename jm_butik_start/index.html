@@ -139,13 +139,33 @@
         <label>Miasto
           <input name="city" required autocomplete="address-level2">
         </label>
-        <
+        
+<label class="wide">
   Sposób dostawy
-  <select name="delivery" required>
+  <select name="delivery" id="delivery" required>
     <option value="inpost_courier">Kurier InPost</option>
     <option value="inpost_locker">Paczkomat InPost</option>
   </select>
 </label>
+        <div class="wide" id="lockerSection" hidden>
+  <h3>Wybierz paczkomat InPost</h3>
+
+  <inpost-geowidget
+    id="inpostGeowidget"
+    token=eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJzQlpXVzFNZzVlQnpDYU1XU3JvTlBjRWFveFpXcW9Ua2FuZVB3X291LWxvIn0.eyJleHAiOjIxMTE4NDAxNzIsImlhdCI6MTc5NjQ4MDE3MiwianRpIjoiOWQzZjYyYWEtNzM5OC00YzI4LWJkNDQtNzExOWMyMzgwNTg5IiwiaXNzIjoiaHR0cHM6Ly9sb2dpbi5pbnBvc3QucGwvYXV0aC9yZWFsbXMvZXh0ZXJuYWwiLCJzdWIiOiJmOjEyNDc1MDUxLTFjMDMtNGU1OS1iYTBjLTJiNDU2OTVlZjUzNTpRNE10V2xyeXhJdU05ZFdKSjk5dnBfeXd6M2dLOURBb0xBOS1SX0t4dXVVIiwidHlwIjoiQmVhcmVyIiwiYXpwIjoic2hpcHgiLCJzZXNzaW9uX3N0YXRlIjoiOWRhNWIyMDUtM2FjMS00ZTk2LThiYjUtYjE4YWU3NDkyMjUwIiwic2NvcGUiOiJvcGVuaWQgYXBpOmFwaXBvaW50cyIsInNpZCI6IjlkYTViMjA1LTNhYzEtNGU5Ni04YmI1LWIxOGFlNzQ5MjI1MCIsImFsbG93ZWRfcmVmZXJyZXJzIjoiam0tYnV0aWsucGFnZXMuZGV2IiwidXVpZCI6ImM0NjQzMzE1LTBkYTMtNDgxOS04OWY0LTQwMDgxNzRiZTMzOSJ9.HUQoKFBQ3QKnzaS2utiBOUSQL01J_pQIS3D-8qLlT4_cD8tjTLzwsi6qjJi50GClKRcA9iNs29UOVMLgcRuHg9icievR8k2jFCOBff4T07Fcux4Naps138i3NFUrqx9ZOUiiVYdt5ECW9WOSY0FZ_pu1BnfdIeA-2GL2lH7fHLNBgWO_3HAI4joIG8xjM2kZ8uTppO0Kq68mgLuSLO8c17-QWRTrBR0ChHQFOXHxgapOGNurjo2uC2mLxQI-R37s8r4JsCNbdYuQcbvcBsTn8dNvnGCbros74c72RoTYy5W08zWOK7R_To3cRTak7CcOP2Aa_vO_tjnaNcr6jJOJVQ
+    language="pl"
+    config="parcelCollect"
+    onpoint="handleInpostPointSelection">
+  </inpost-geowidget>
+
+  <p id="selectedPickupPoint">Nie wybrano jeszcze paczkomatu.</p>
+
+  <input type="hidden" name="pickupPointId">
+  <input type="hidden" name="pickupPointName">
+  <input type="hidden" name="pickupPointAddress">
+  <input type="hidden" name="pickupPointLat">
+  <input type="hidden" name="pickupPointLng">
+</div>
            
         <label class="wide">Uwagi do zamówienia
           <textarea name="notes" rows="2"></textarea>
