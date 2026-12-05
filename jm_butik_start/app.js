@@ -743,7 +743,32 @@ async function submitOrder(event) {
     button.textContent = oldText;
   }
 }
+function handleInpostPointSelection(point) {
+  const address = point.address || {};
+  const details = point.address_details || {};
 
+  const addressText = [
+    address.line1,
+    address.line2
+  ].filter(Boolean).join(', ') ||
+  [
+    details.street,
+    details.building_number,
+    details.post_code,
+    details.city
+  ].filter(Boolean).join(', ');
+
+  document.querySelector('[name="pickupPointId"]').value = point.name || '';
+  document.querySelector('[name="pickupPointName"]').value = point.name || '';
+  document.querySelector('[name="pickupPointAddress"]').value = addressText;
+  document.querySelector('[name="pickupPointLat"]').value =
+    point.location ? point.location.latitude : '';
+  document.querySelector('[name="pickupPointLng"]').value =
+    point.location ? point.location.longitude : '';
+
+  document.querySelector('#selectedPickupPoint').textContent =
+    'Wybrany paczkomat: ' + point.name + ' — ' + addressText;
+}
 /* =====================================================
    14. OBSŁUGA WYDARZEŃ
 ===================================================== */
