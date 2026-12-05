@@ -629,7 +629,14 @@ function closeCart() {
 function validateOrder() {
   if (!cart.length) {
     throw new Error('Twój koszyk jest pusty.');
-  }
+  const delivery = $('#delivery')?.value;
+
+if (
+  delivery === 'inpost_locker' &&
+  !document.querySelector('[name="pickupPointId"]')?.value
+) {
+  throw new Error('Wybierz paczkomat InPost przed złożeniem zamówienia.');
+}
 
   for (const item of cart) {
     const product = getProduct(item.id);
