@@ -16,7 +16,7 @@ const CONFIG = {
     'https://lzzniijivvnhlpbycyij.supabase.co/functions/v1/create-order',
 
   emailServiceId: 'service_7qw928n',
-  emailTemplateId: 'wqvqn0c',
+  emailTemplateId: 'template_krjbtr6',
   emailPublicKey: 'WRGpqpqnA4RqPKKEr'
 };
 
