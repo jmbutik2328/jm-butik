@@ -1,4 +1,3 @@
-
 'use strict';
 
 /* =====================================================
@@ -7,13 +6,18 @@
    Koszyk: localStorage
    Zamówienia: Supabase Edge Function
    Dostawa: InPost
+   E-maile: EmailJS
 ===================================================== */
 
 const CONFIG = {
   table: 'producs',
   storageKey: 'jm-cart',
   orderEndpoint:
-    'https://lzzniijivvnhlpbycyij.supabase.co/functions/v1/create-order'
+    'https://lzzniijivvnhlpbycyij.supabase.co/functions/v1/create-order',
+
+  emailServiceId: 'service_7qw928n',
+  emailTemplateId: 'wqvqn0c',
+  emailPublicKey: 'WRGpqpqnA4RqPKKEr'
 };
 
 let products = [];
@@ -663,7 +667,67 @@ function validateOrder() {
 }
 
 /* =====================================================
-   12. SKŁADANIE ZAMÓWIENIA
+   12. EMAILJS — POTWIERDZENIE ZAMÓWIENIA
+===================================================== */
+
+async function sendOrderConfirmation(form, items, total, orderId) {
+  if (!window.emailjs || typeof window.emailjs.send !== 'function') {
+    throw new Error('Biblioteka EmailJS nie została załadowana.');
+  }
+
+  const customerName = [form.firstName, form.lastName]
+    .filter(Boolean)
+    .join(' ');
+
+  const deliveryMethod = form.delivery === 'inpost_locker'
+    ? 'Paczkomat InPost'
+    : 'Kurier InPost';
+
+  const deliveryAddress = [
+    form.address,
+    form.postalCode,
+    form.city
+  ].filter(Boolean).join(', ');
+
+  const pickupPoint = form.delivery === 'inpost_locker'
+    ? [form.pickupPointName, form.pickupPointAddress]
+        .filter(Boolean)
+        .join(' — ')
+    : 'Nie dotyczy';
+
+  const orderItems = items.map(item =>
+    `${item.name} | Rozmiar: ${item.size} | Ilość: ${item.quantity} | ${money(item.price * item.quantity)}`
+  ).join('\n');
+
+  const templateParams = {
+    to_email: form.email,
+    order_id: orderId || 'Nie podano',
+    customer_name: customerName,
+    customer_email: form.email,
+    customer_phone: form.phone,
+    delivery_method: deliveryMethod,
+    delivery_address: deliveryAddress,
+    pickup_point: pickupPoint,
+    order_items: orderItems,
+    total: money(total),
+    notes: form.notes || 'Brak',
+
+    name: customerName,
+    email: form.email,
+    phone: form.phone,
+    items: orderItems,
+    message: form.notes || 'Brak'
+  };
+
+  return window.emailjs.send(
+    CONFIG.emailServiceId,
+    CONFIG.emailTemplateId,
+    templateParams
+  );
+}
+
+/* =====================================================
+   13. SKŁADANIE ZAMÓWIENIA
 ===================================================== */
 
 async function submitOrder(event) {
@@ -741,8 +805,23 @@ async function submitOrder(event) {
 
     const orderId = result.order?.id;
 
-    $('#successText').textContent =
-      `Zamówienie nr ${orderId || ''} zostało zapisane.`;
+    // Najpierw zapis w Supabase, potem wysyłka e-mail.
+    // Błąd EmailJS nie anuluje zapisanego zamówienia.
+    let emailSent = false;
+
+    try {
+      await sendOrderConfirmation(form, items, total, orderId);
+      emailSent = true;
+    } catch (emailError) {
+      console.error(
+        'Zamówienie zapisano, ale nie udało się wysłać e-maila:',
+        emailError
+      );
+    }
+
+    $('#successText').textContent = emailSent
+      ? `Zamówienie nr ${orderId || ''} zostało zapisane. Potwierdzenie wysłaliśmy na adres ${form.email}.`
+      : `Zamówienie nr ${orderId || ''} zostało zapisane, ale nie udało się wysłać potwierdzenia e-mail.`;
 
     $('#checkoutDialog')?.close();
     $('#successDialog')?.showModal();
@@ -770,7 +849,7 @@ async function submitOrder(event) {
 }
 
 /* =====================================================
-   13. INPOST — WYBÓR PACZKOMATU
+   14. INPOST — WYBÓR PACZKOMATU
 ===================================================== */
 
 function clearPickupPoint() {
@@ -845,7 +924,7 @@ window.handleInpostPointSelection =
   handleInpostPointSelection;
 
 /* =====================================================
-   14. OBSŁUGA DOSTAWY
+   15. OBSŁUGA DOSTAWY
 ===================================================== */
 
 function updateDeliverySection() {
@@ -865,7 +944,7 @@ function updateDeliverySection() {
 }
 
 /* =====================================================
-   15. OBSŁUGA ZDARZEŃ
+   16. OBSŁUGA ZDARZEŃ
 ===================================================== */
 
 function initializeEvents() {
@@ -974,7 +1053,7 @@ function initializeEvents() {
 }
 
 /* =====================================================
-   16. URUCHOMIENIE SKLEPU
+   17. URUCHOMIENIE SKLEPU
 ===================================================== */
 
 async function initializeStore() {
