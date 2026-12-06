@@ -9,14 +9,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./supabase-config.js"></script>
- <link rel="stylesheet" href="./styles.css">
-<link rel="stylesheet" href="https://geowidget.inpost.pl/inpost-geowidget.css">
-<script src="https://geowidget.inpost.pl/inpost-geowidget.js" defer></script>
+  <script src="./supabase-config.js"></script>
+  <link rel="stylesheet" href="./styles.css">
+
+  <link rel="stylesheet" href="https://geowidget.inpost.pl/inpost-geowidget.css">
+  <script src="https://geowidget.inpost.pl/inpost-geowidget.js" defer></script>
+
+  <!-- EmailJS -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script>
+    emailjs.init({
+      publicKey: "WRGpqpqnA4RqPKKEr"
+    });
+  </script>
 </head>
-  
-  
+
 <body>
   <div class="topline">DARMOWA DOSTAWA OD 300 ZŁ <span>•</span> 30 DNI NA ZWROT</div>
 
@@ -51,8 +60,6 @@
       <div><b>✂</b><span><strong>Wyselekcjonowane modele</strong><small>moda na co dzień</small></span></div>
       <div><b>♡</b><span><strong>Naturalny styl</strong><small>ponadczasowe fasony</small></span></div>
     </section>
-
-    
 
     <section class="shop section" id="sklep">
       <div class="section-heading">
@@ -141,38 +148,40 @@
         <label>Miasto
           <input name="city" required autocomplete="address-level2">
         </label>
-        
-<label class="wide">
-  Sposób dostawy
-  <select name="delivery" id="delivery" required>
-    <option value="inpost_courier">Kurier InPost</option>
-    <option value="inpost_locker">Paczkomat InPost</option>
-  </select>
-</label>
+
+        <label class="wide">
+          Sposób dostawy
+          <select name="delivery" id="delivery" required>
+            <option value="inpost_courier">Kurier InPost</option>
+            <option value="inpost_locker">Paczkomat InPost</option>
+          </select>
+        </label>
+
         <div class="wide" id="lockerSection" hidden>
-  <h3>Wybierz paczkomat InPost</h3>
+          <h3>Wybierz paczkomat InPost</h3>
 
-  <inpost-geowidget
-    id="inpostGeowidget"
-    token=eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJzQlpXVzFNZzVlQnpDYU1XU3JvTlBjRWFveFpXcW9Ua2FuZVB3X291LWxvIn0.eyJleHAiOjIxMTE4NDAxNzIsImlhdCI6MTc5NjQ4MDE3MiwianRpIjoiOWQzZjYyYWEtNzM5OC00YzI4LWJkNDQtNzExOWMyMzgwNTg5IiwiaXNzIjoiaHR0cHM6Ly9sb2dpbi5pbnBvc3QucGwvYXV0aC9yZWFsbXMvZXh0ZXJuYWwiLCJzdWIiOiJmOjEyNDc1MDUxLTFjMDMtNGU1OS1iYTBjLTJiNDU2OTVlZjUzNTpRNE10V2xyeXhJdU05ZFdKSjk5dnBfeXd6M2dLOURBb0xBOS1SX0t4dXVVIiwidHlwIjoiQmVhcmVyIiwiYXpwIjoic2hpcHgiLCJzZXNzaW9uX3N0YXRlIjoiOWRhNWIyMDUtM2FjMS00ZTk2LThiYjUtYjE4YWU3NDkyMjUwIiwic2NvcGUiOiJvcGVuaWQgYXBpOmFwaXBvaW50cyIsInNpZCI6IjlkYTViMjA1LTNhYzEtNGU5Ni04YmI1LWIxOGFlNzQ5MjI1MCIsImFsbG93ZWRfcmVmZXJyZXJzIjoiam0tYnV0aWsucGFnZXMuZGV2IiwidXVpZCI6ImM0NjQzMzE1LTBkYTMtNDgxOS04OWY0LTQwMDgxNzRiZTMzOSJ9.HUQoKFBQ3QKnzaS2utiBOUSQL01J_pQIS3D-8qLlT4_cD8tjTLzwsi6qjJi50GClKRcA9iNs29UOVMLgcRuHg9icievR8k2jFCOBff4T07Fcux4Naps138i3NFUrqx9ZOUiiVYdt5ECW9WOSY0FZ_pu1BnfdIeA-2GL2lH7fHLNBgWO_3HAI4joIG8xjM2kZ8uTppO0Kq68mgLuSLO8c17-QWRTrBR0ChHQFOXHxgapOGNurjo2uC2mLxQI-R37s8r4JsCNbdYuQcbvcBsTn8dNvnGCbros74c72RoTYy5W08zWOK7R_To3cRTak7CcOP2Aa_vO_tjnaNcr6jJOJVQ
-    language="pl"
-    config="parcelCollect"
-    onpoint="handleInpostPointSelection">
-  </inpost-geowidget>
+          <inpost-geowidget
+            id="inpostGeowidget"
+            token="eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJzQlpXVzFNZzVlQnpDYU1XU3JvTlBjRWFveFpXcW9Ua2FuZVB3X291LWxvIn0.eyJleHAiOjIxMTE4NDAxNzIsImlhdCI6MTc5NjQ4MDE3MiwianRpIjoiOWQzZjYyYWEtNzM5OC00YzI4LWJkNDQtNzExOWMyMzgwNTg5IiwiaXNzIjoiaHR0cHM6Ly9sb2dpbi5pbnBvc3QucGwvYXV0aC9yZWFsbXMvZXh0ZXJuYWwiLCJzdWIiOiJmOjEyNDc1MDUxLTFjMDMtNGU1OS1iYTBjLTJiNDU2OTVlZjUzNTpRNE10V2xyeXhJdU05ZFdKSjk5dnBfeXd6M2dLOURBb0xBOS1SX0t4dXVVIiwidHlwIjoiQmVhcmVyIiwiYXpwIjoic2hpcHgiLCJzZXNzaW9uX3N0YXRlIjoiOWRhNWIyMDUtM2FjMS00ZTk2LThiYjUtYjE4YWU3NDkyMjUwIiwic2NvcGUiOiJvcGVuaWQgYXBpOmFwaXBvaW50cyIsInNpZCI6IjlkYTViMjA1LTNhYzEtNGU5Ni04YmI1LWIxOGFlNzQ5MjI1MCIsImFsbG93ZWRfcmVmZXJyZXJzIjoiam0tYnV0aWsucGFnZXMuZGV2IiwidXVpZCI6ImM0NjQzMzE1LTBkYTMtNDgxOS04OWY0LTQwMDgxNzRiZTMzOSJ9.HUQoKFBQ3QKnzaS2utiBOUSQL01J_pQIS3D-8qLlT4_cD8tjTLzwsi6qjJi50GClKRcA9iNs29UOVMLgcRuHg9icievR8k2jFCOBff4T07Fcux4Naps138i3NFUrqx9ZOUiiVYdt5ECW9WOSY0FZ_pu1BnfdIeA-2GL2lH7fHLNBgWO_3HAI4joIG8xjM2kZ8uTppO0Kq68mgLuSLO8c17-QWRTrBR0ChHQFOXHxgapOGNurjo2uC2mLxQI-R37s8r4JsCNbdYuQcbvcBsTn8dNvnGCbros74c72RoTYy5W08zWOK7R_To3cRTak7CcOP2Aa_vO_tjnaNcr6jJOJVQ"
+            language="pl"
+            config="parcelCollect"
+            onpoint="handleInpostPointSelection">
+          </inpost-geowidget>
 
-  <p id="selectedPickupPoint">Nie wybrano jeszcze paczkomatu.</p>
+          <p id="selectedPickupPoint">Nie wybrano jeszcze paczkomatu.</p>
 
-  <input type="hidden" name="pickupPointId">
-  <input type="hidden" name="pickupPointName">
-  <input type="hidden" name="pickupPointAddress">
-  <input type="hidden" name="pickupPointLat">
-  <input type="hidden" name="pickupPointLng">
-</div>
-           
+          <input type="hidden" name="pickupPointId">
+          <input type="hidden" name="pickupPointName">
+          <input type="hidden" name="pickupPointAddress">
+          <input type="hidden" name="pickupPointLat">
+          <input type="hidden" name="pickupPointLng">
+        </div>
+
         <label class="wide">Uwagi do zamówienia
           <textarea name="notes" rows="2"></textarea>
         </label>
       </div>
+
       <p class="test-warning">To jest wersja demonstracyjna. Formularz nie wysyła jeszcze zamówienia do sklepu ani nie zapisuje danych w bazie.</p>
       <button class="primary full" type="submit">Złóż testowe zamówienie</button>
     </form>
@@ -185,8 +194,7 @@
     <button class="primary" id="finishOrder">Wróć do sklepu</button>
   </dialog>
 
+  <!-- Główny skrypt sklepu -->
   <script src="./app.js"></script>
 </body>
 </html>
-
-
