@@ -1,20 +1,20 @@
 
-const $ = s => document.querySelector(s);
+const $ = selector => document.querySelector(selector);
 
-const money = n => Number(n || 0).toLocaleString('pl-PL', {
+const money = value => Number(value || 0).toLocaleString('pl-PL', {
   style: 'currency',
   currency: 'PLN'
 });
 
 const stamp = () => new Date().toLocaleString('pl-PL');
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;',
   '<': '&lt;',
   '>': '&gt;',
   '"': '&quot;',
   "'": '&#39;'
-}[c]));
+}[char]));
 
 const client = window.supabase.createClient(
   window.JM_SUPABASE_URL,
@@ -23,15 +23,35 @@ const client = window.supabase.createClient(
 
 let products = [];
 let orders = [];
-let history = JSON.parse(localStorage.getItem('jm_history') || '[]');
+let history = [];
 
-const saveLocal = () => {
-  localStorage.setItem('jm_orders', JSON.stringify(orders));
+try {
+  history = JSON.parse(localStorage.getItem('jm_history') || '[]');
+  if (!Array.isArray(history)) history = [];
+} catch {
+  history = [];
+}
+
+const STATUSES = [
+  'Nowe',
+  'W realizacji',
+  'Wysłane',
+  'Zakończone',
+  'Anulowane'
+];
+
+function saveLocal() {
   localStorage.setItem('jm_history', JSON.stringify(history));
-};
+}
 
 function log(action, detail) {
-  history.unshift({ action, detail, date: stamp() });
+  history.unshift({
+    action,
+    detail,
+    date: stamp()
+  });
+
+  history = history.slice(0, 300);
   saveLocal();
 }
 
@@ -49,13 +69,24 @@ function showAdmin() {
   render();
 }
 
+/* USUWANIE STAREGO KOMUNIKATU DEMO */
+
+document.querySelectorAll('.hint').forEach(element => {
+  if (element.textContent.includes('lokalny panel demonstracyjny')) {
+    element.remove();
+  }
+});
+
+/* PRODUKTY */
+
 async function loadProducts() {
   const { data, error } = await client
     .from('producs')
-    .select('id,name,description,price,image_url,category,stock,sizes');
+    .select('id,name,description,price,image_url,category,stock,sizes')
+    .order('id', { ascending: false });
 
   if (error) {
-    console.error('Błąd pobierania produktów:', error);
+    console.error('Błąd produktów:', error);
     alert('Nie udało się pobrać produktów: ' + error.message);
     return;
   }
@@ -64,132 +95,293 @@ async function loadProducts() {
   render();
 }
 
-function tab(name) {
-  document.querySelectorAll('.tab').forEach(x =>
-    x.classList.toggle('shown', x.id === name)
-  );
+/* ZAMÓWIENIA */
 
-  document.querySelectorAll('.nav').forEach(x =>
-    x.classList.toggle('active', x.dataset.tab === name)
-  );
+function normalizeItems(items) {
+  if (typeof items === 'string') {
+    try {
+      items = JSON.parse(items);
+    } catch {
+      return [];
+    }
+  }
+
+  return Array.isArray(items) ? items : [];
+}
+
+function normalizeOrder(row) {
+  return {
+    ...row,
+    items: normalizeItems(row.items),
+    customer: [
+      row.first_name,
+      row.last_name
+    ].filter(Boolean).join(' ') || row.email || 'Klient',
+    status: row.status || 'Nowe',
+    date: row.created_at
+      ? new Date(row.created_at).toLocaleString('pl-PL')
+      : '—'
+  };
+}
+
+async function loadOrders() {
+  const { data, error } = await client
+    .from('orders')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Błąd zamówień:', error);
+    orders = [];
+    render();
+
+    $('#adminState').textContent = 'BŁĄD ZAMÓWIEŃ';
+
+    alert(
+      'Nie udało się pobrać zamówień.\n' +
+      error.message
+    );
+
+    return;
+  }
+
+  orders = (data || []).map(normalizeOrder);
+  render();
+}
+
+/* NAWIGACJA */
+
+function tab(name) {
+  document.querySelectorAll('.tab').forEach(element => {
+    element.classList.toggle('shown', element.id === name);
+  });
+
+  document.querySelectorAll('.nav').forEach(element => {
+    element.classList.toggle('active', element.dataset.tab === name);
+  });
 
   render();
 }
 
-document.querySelectorAll('[data-tab]').forEach(b =>
-  b.onclick = () => tab(b.dataset.tab)
-);
+document.querySelectorAll('[data-tab]').forEach(button => {
+  button.onclick = () => tab(button.dataset.tab);
+});
 
-document.querySelectorAll('[data-go]').forEach(b =>
-  b.onclick = () => tab(b.dataset.go)
-);
+document.querySelectorAll('[data-go]').forEach(button => {
+  button.onclick = () => tab(button.dataset.go);
+});
+
+/* PRODUKTY W ZAMÓWIENIU */
+
+function renderOrderItems(items) {
+  if (!items.length) {
+    return '<span>Brak szczegółów produktów</span>';
+  }
+
+  return items.map(item => {
+    const name = item.name || item.product_name || 'Produkt';
+    const size = item.size || 'Nie podano';
+    const quantity = Number(item.quantity || item.qty || 1);
+    const price = Number(item.price || 0);
+
+    return `
+      <div class="order-item">
+        <b>${esc(name)}</b>
+        <small>
+          Rozmiar: ${esc(size)}
+          · Ilość: ${quantity}
+          · Cena: ${money(price)}
+        </small>
+      </div>
+    `;
+  }).join('');
+}
+
+/* DANE DOSTAWY */
+
+function renderDelivery(order) {
+  const deliveryNames = {
+    inpost_locker: 'Paczkomat InPost',
+    inpost_courier: 'Kurier InPost'
+  };
+
+  const delivery = deliveryNames[order.delivery] ||
+    order.delivery_provider ||
+    order.delivery ||
+    'Nie podano';
+
+  const address = [
+    order.address,
+    order.postal_code,
+    order.city
+  ].filter(Boolean).join(', ');
+
+  const pickup = [
+    order.pickup_point_name,
+    order.pickup_point_address,
+    order.pickup_point_id
+  ].filter(Boolean).join(' · ');
+
+  return `
+    <div><b>${esc(delivery)}</b></div>
+    <div>${esc(address || 'Brak adresu')}</div>
+    ${pickup ? `<div><small>Punkt odbioru: ${esc(pickup)}</small></div>` : ''}
+    ${order.notes ? `<div><small>Uwagi: ${esc(order.notes)}</small></div>` : ''}
+  `;
+}
+
+/* TABELA ZAMÓWIEŃ */
 
 function table(list, editable = false) {
   if (!list.length) {
-    return '<div class="empty">Brak zamówień. Obsługa zamówień zostanie podłączona w kolejnym etapie.</div>';
+    return '<div class="empty">Brak zamówień.</div>';
   }
 
-  return `<table>
-    <thead>
-      <tr>
-        <th>NUMER</th>
-        <th>KLIENT</th>
-        <th>DATA</th>
-        <th>KWOTA</th>
-        <th>STATUS</th>
-        ${editable ? '<th>Zmień status</th>' : ''}
-      </tr>
-    </thead>
-    <tbody>
-      ${list.map(o => `
+  return `
+    <table>
+      <thead>
         <tr>
-          <td>#${esc(o.id)}</td>
-          <td>${esc(o.customer || 'Klient')}</td>
-          <td>${esc(o.date || '—')}</td>
-          <td>${money(o.total)}</td>
-          <td><span class="pill">${esc(o.status || 'Nowe')}</span></td>
-          ${editable ? `
-            <td>
-              <select onchange="statusOrder('${esc(o.id)}',this.value)">
-                ${['Nowe', 'W realizacji', 'Wysłane', 'Zakończone', 'Anulowane']
-                  .map(s => `<option ${o.status === s ? 'selected' : ''}>${s}</option>`)
-                  .join('')}
-              </select>
-            </td>
-          ` : ''}
+          <th>NUMER</th>
+          <th>KLIENT</th>
+          <th>DATA</th>
+          <th>KWOTA</th>
+          <th>STATUS</th>
+          ${editable ? '<th>SZCZEGÓŁY</th><th>ZMIANA STATUSU</th>' : ''}
         </tr>
-      `).join('')}
-    </tbody>
-  </table>`;
+      </thead>
+      <tbody>
+        ${list.map(order => `
+          <tr>
+            <td>#${esc(order.id)}</td>
+
+            <td>
+              <b>${esc(order.customer)}</b>
+              <br>
+              <small>${esc(order.email || '')}</small>
+              <br>
+              <small>${esc(order.phone || '')}</small>
+            </td>
+
+            <td>${esc(order.date)}</td>
+
+            <td>${money(order.total)}</td>
+
+            <td>
+              <span class="pill">${esc(order.status)}</span>
+            </td>
+
+            ${editable ? `
+              <td>
+                <div>${renderOrderItems(order.items)}</div>
+                <hr>
+                <div>${renderDelivery(order)}</div>
+              </td>
+
+              <td>
+                <select
+                  onchange="statusOrder('${esc(order.id)}', this.value)"
+                  data-order-status="${esc(order.id)}"
+                >
+                  ${STATUSES.map(status => `
+                    <option
+                      value="${esc(status)}"
+                      ${order.status === status ? 'selected' : ''}
+                    >
+                      ${esc(status)}
+                    </option>
+                  `).join('')}
+                </select>
+              </td>
+            ` : ''}
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
 }
 
+/* GŁÓWNE WYŚWIETLANIE */
+
 function render() {
-  if ($('#adminApp').hidden) return;
+  if (!$('#adminApp') || $('#adminApp').hidden) return;
 
   $('#statProducts').textContent = products.length;
 
   $('#statNew').textContent = orders.filter(
-    o => o.status === 'Nowe'
+    order => order.status === 'Nowe'
   ).length;
 
   $('#statValue').textContent = money(
-    orders.reduce((a, o) => a + Number(o.total || 0), 0)
+    orders.reduce((sum, order) => {
+      return sum + Number(order.total || 0);
+    }, 0)
   );
 
   $('#recentOrders').innerHTML = table(orders.slice(0, 5));
 
   $('#productList').innerHTML = products.length
-    ? products.map(p => `
+    ? products.map(product => `
         <div class="productrow">
           <img
-            src="${esc(p.image_url || '')}"
+            src="${esc(product.image_url || '')}"
             onerror="this.style.visibility='hidden'"
           >
+
           <div class="grow">
-            <b>${esc(p.name)}</b>
+            <b>${esc(product.name)}</b>
             <small>
-              ${esc(p.category)} ·
-              ${esc(p.sizes || 'Uniwersalny')} ·
-              Stan: ${Number(p.stock || 0)}
+              ${esc(product.category)}
+              · ${esc(product.sizes || 'Uniwersalny')}
+              · Stan: ${Number(product.stock || 0)}
             </small>
           </div>
-          <strong>${money(p.price)}</strong>
+
+          <strong>${money(product.price)}</strong>
+
           <div class="rowactions">
-            <button onclick="editProduct('${p.id}')">Edytuj</button>
-            <button onclick="deleteProduct('${p.id}')">Usuń</button>
+            <button onclick="editProduct('${esc(product.id)}')">
+              Edytuj
+            </button>
+            <button onclick="deleteProduct('${esc(product.id)}')">
+              Usuń
+            </button>
           </div>
         </div>
       `).join('')
-    : '<div class="empty">Nie ma jeszcze produktów. Kliknij „Dodaj produkt”.</div>';
+    : '<div class="empty">Nie ma jeszcze produktów.</div>';
 
-  const f = $('#orderFilter')?.value || 'all';
+  const filter = $('#orderFilter').value || 'all';
 
   $('#orderList').innerHTML = table(
-    orders.filter(o => f === 'all' || o.status === f),
+    orders.filter(order =>
+      filter === 'all' || order.status === filter
+    ),
     true
   );
 
   $('#historyList').innerHTML = history.length
-    ? history.map(h => `
+    ? history.map(entry => `
         <div class="productrow">
           <div class="grow">
-            <b>${esc(h.action)}</b>
-            <small>${esc(h.detail)}</small>
+            <b>${esc(entry.action)}</b>
+            <small>${esc(entry.detail)}</small>
           </div>
-          <small>${esc(h.date)}</small>
+          <small>${esc(entry.date)}</small>
         </div>
       `).join('')
-    : '<div class="empty">Historia jest na razie pusta.</div>';
+    : '<div class="empty">Historia jest pusta.</div>';
 }
 
-$('#loginForm').onsubmit = async e => {
-  e.preventDefault();
+/* LOGOWANIE */
 
-  const f = e.currentTarget;
+$('#loginForm').onsubmit = async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
 
   const { error } = await client.auth.signInWithPassword({
-    email: f.elements.email.value,
-    password: f.elements.password.value
+    email: form.elements.email.value,
+    password: form.elements.password.value
   });
 
   if (error) {
@@ -198,32 +390,46 @@ $('#loginForm').onsubmit = async e => {
     return;
   }
 
-  f.reset();
+  form.reset();
   showAdmin();
-  await loadProducts();
+
+  await Promise.all([
+    loadProducts(),
+    loadOrders()
+  ]);
 };
 
 $('#logoutButton').onclick = async () => {
-  await client.auth.signOut();
+  const { error } = await client.auth.signOut();
+
+  if (error) {
+    alert('Nie udało się wylogować: ' + error.message);
+    return;
+  }
+
   showLogin();
 };
 
 client.auth.onAuthStateChange((_event, session) => {
   if (session) {
     showAdmin();
-    loadProducts();
+
+    Promise.all([
+      loadProducts(),
+      loadOrders()
+    ]);
   } else {
     showLogin();
   }
 });
 
-$('#newProduct').onclick = () => openProduct();
+/* WYSZUKIWANIE I FILTRY */
 
-$('#productSearch').oninput = e => {
-  const q = e.target.value.toLowerCase();
+$('#productSearch').oninput = event => {
+  const query = event.target.value.toLowerCase();
 
-  document.querySelectorAll('.productrow').forEach(r => {
-    r.style.display = r.textContent.toLowerCase().includes(q)
+  document.querySelectorAll('#productList .productrow').forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(query)
       ? 'flex'
       : 'none';
   });
@@ -231,18 +437,69 @@ $('#productSearch').oninput = e => {
 
 $('#orderFilter').onchange = render;
 
-function openProduct(p = {}) {
-  $('#productForm').reset();
+/* ZMIANA STATUSU W SUPABASE */
 
-  $('#productForm').elements.id.value = p.id || '';
-  $('#productForm').elements.name.value = p.name || '';
-  $('#productForm').elements.price.value = p.price ?? '';
-  $('#productForm').elements.category.value = p.category || 'Sukienki';
-  $('#productForm').elements.sizes.value = p.sizes || '';
-  $('#productForm').elements.description.value = p.description || '';
-  $('#productForm').elements.stock.value = p.stock ?? 0;
+window.statusOrder = async (id, status) => {
+  if (!STATUSES.includes(status)) {
+    alert('Nieprawidłowy status.');
+    await loadOrders();
+    return;
+  }
 
-  $('#modalTitle').textContent = p.id
+  const order = orders.find(item => String(item.id) === String(id));
+
+  if (!order) {
+    alert('Nie znaleziono zamówienia.');
+    return;
+  }
+
+  const previousStatus = order.status;
+
+  const { error } = await client
+    .from('orders')
+    .update({ status })
+    .eq('id', id);
+
+  if (error) {
+    console.error('Błąd aktualizacji statusu:', error);
+
+    alert(
+      'Nie udało się zmienić statusu w bazie.\n' +
+      error.message
+    );
+
+    await loadOrders();
+    return;
+  }
+
+  order.status = status;
+
+  log(
+    'Zmieniono status zamówienia',
+    '#' + id + ': ' + previousStatus + ' → ' + status
+  );
+
+  render();
+};
+
+/* FORMULARZ PRODUKTU */
+
+$('#newProduct').onclick = () => openProduct();
+
+function openProduct(product = {}) {
+  const form = $('#productForm');
+
+  form.reset();
+
+  form.elements.id.value = product.id || '';
+  form.elements.name.value = product.name || '';
+  form.elements.price.value = product.price ?? '';
+  form.elements.category.value = product.category || 'Sukienki';
+  form.elements.sizes.value = product.sizes || '';
+  form.elements.description.value = product.description || '';
+  form.elements.stock.value = product.stock ?? 0;
+
+  $('#modalTitle').textContent = product.id
     ? 'Edytuj produkt'
     : 'Dodaj produkt';
 
@@ -250,13 +507,30 @@ function openProduct(p = {}) {
 }
 
 window.editProduct = id => {
-  openProduct(products.find(p => p.id === id));
+  const product = products.find(
+    item => String(item.id) === String(id)
+  );
+
+  if (!product) {
+    alert('Nie znaleziono produktu.');
+    return;
+  }
+
+  openProduct(product);
 };
 
-window.deleteProduct = async id => {
-  const p = products.find(x => x.id === id);
+/* USUWANIE PRODUKTU */
 
-  if (!p || !confirm('Usunąć produkt ' + p.name + '?')) return;
+window.deleteProduct = async id => {
+  const product = products.find(
+    item => String(item.id) === String(id)
+  );
+
+  if (!product) return;
+
+  if (!confirm('Czy na pewno usunąć produkt: ' + product.name + '?')) {
+    return;
+  }
 
   const { error } = await client
     .from('producs')
@@ -268,23 +542,12 @@ window.deleteProduct = async id => {
     return;
   }
 
-  log('Usunięto produkt', p.name);
+  log('Usunięto produkt', product.name);
+
   await loadProducts();
 };
 
-window.statusOrder = (id, status) => {
-  const o = orders.find(x => String(x.id) === String(id));
-
-  if (o) {
-    o.status = status;
-    log('Zmieniono status zamówienia', '#' + id + ' → ' + status);
-    render();
-  }
-};
-
-/* =========================================
-   PRZESYŁANIE ZDJĘĆ PRODUKTÓW
-========================================= */
+/* ZDJĘCIA — SUPABASE STORAGE */
 
 async function uploadImage(file) {
   if (!file) {
@@ -298,61 +561,39 @@ async function uploadImage(file) {
   ];
 
   if (!allowedTypes.includes(file.type)) {
-    throw new Error('Dozwolone formaty zdjęć: JPG, PNG i WebP.');
+    throw new Error('Dozwolone formaty: JPG, PNG i WebP.');
   }
 
   if (file.size > 8 * 1024 * 1024) {
-    throw new Error('Zdjęcie jest za duże. Maksymalny rozmiar to 8 MB.');
+    throw new Error('Maksymalny rozmiar zdjęcia to 8 MB.');
   }
 
-  // Sprawdzenie aktywnej sesji administratora.
-  let { data: sessionData, error: sessionError } =
+  const { data: sessionData, error: sessionError } =
     await client.auth.getSession();
 
   if (sessionError) {
-    throw new Error('Nie udało się sprawdzić logowania: ' + sessionError.message);
+    throw new Error(sessionError.message);
   }
 
-  let session = sessionData.session;
+  const session = sessionData.session;
 
   if (!session) {
-    throw new Error('Brak aktywnej sesji. Zaloguj się ponownie.');
-  }
-// Sprawdzenie konta administratora
-const { data: userData, error: userError } = await client.auth.getUser();
-
-if (userError || !userData.user) {
-  throw new Error('Nie można potwierdzić konta administratora.');
-}
-
-console.log('KONTO UŻYWANE DO WYSYŁANIA ZDJĘĆ:', {
-  uid: userData.user.id,
-  email: userData.user.email,
-  bucket: 'produkty-zdjecia'
-});
-  // Odświeżenie sesji, jeśli token jest bliski wygaśnięcia.
-  if (session.expires_at && session.expires_at * 1000 < Date.now() + 60000) {
-    const refreshed = await client.auth.refreshSession();
-
-    if (refreshed.error || !refreshed.data.session) {
-      throw new Error('Nie udało się odświeżyć logowania. Zaloguj się ponownie.');
-    }
-
-    session = refreshed.data.session;
+    throw new Error('Sesja wygasła. Zaloguj się ponownie.');
   }
 
-  const extensionMap = {
+  const { data: userData, error: userError } =
+    await client.auth.getUser();
+
+  if (userError || !userData.user) {
+    throw new Error('Nie można potwierdzić konta administratora.');
+  }
+
+  const path = `${crypto.randomUUID()}.${({
     'image/jpeg': 'jpg',
     'image/png': 'png',
     'image/webp': 'webp'
-  };
+  })[file.type]}`;
 
-  const extension = extensionMap[file.type];
-  const uniqueId = crypto.randomUUID();
-
-  const path = `${uniqueId}.${extension}`;
-
-  // Przesłanie zdjęcia do Supabase Storage.
   const { data, error } = await client.storage
     .from('produkty-zdjecia')
     .upload(path, file, {
@@ -362,74 +603,68 @@ console.log('KONTO UŻYWANE DO WYSYŁANIA ZDJĘĆ:', {
     });
 
   if (error) {
-    console.error('Błąd Supabase Storage:', error);
-
-    throw new Error(
-      'Nie udało się przesłać zdjęcia do magazynu: ' + error.message
-    );
+    throw new Error('Błąd przesyłania zdjęcia: ' + error.message);
   }
 
-  if (!data || !data.path) {
-    throw new Error('Supabase nie zwrócił ścieżki przesłanego zdjęcia.');
+  if (!data?.path) {
+    throw new Error('Nie otrzymano ścieżki zdjęcia.');
   }
 
-  // Pobranie publicznego adresu zdjęcia.
   const { data: urlData } = client.storage
     .from('produkty-zdjecia')
     .getPublicUrl(data.path);
 
-  if (!urlData || !urlData.publicUrl) {
-    throw new Error('Zdjęcie przesłano, ale nie udało się pobrać jego adresu.');
+  if (!urlData?.publicUrl) {
+    throw new Error('Nie udało się uzyskać adresu zdjęcia.');
   }
 
   return urlData.publicUrl;
 }
 
-/* =========================================
-   DODAWANIE I EDYCJA PRODUKTÓW
-========================================= */
+/* ZAPIS PRODUKTU */
 
-$('#productForm').onsubmit = async e => {
-  e.preventDefault();
+$('#productForm').onsubmit = async event => {
+  event.preventDefault();
 
-  const f = e.currentTarget;
-  const fd = new FormData(f);
+  const form = event.currentTarget;
+  const formData = new FormData(form);
+  const id = String(formData.get('id') || '');
 
-  const id = String(fd.get('id') || '');
-  const old = products.find(p => String(p.id) === id);
+  const oldProduct = products.find(
+    product => String(product.id) === id
+  );
 
-  const button = f.querySelector('button[type="submit"]');
+  const button = form.querySelector('button[type="submit"]');
 
   if (button.disabled) return;
 
-  const originalButtonText = button.textContent;
-
-  let stage = 'sprawdzanie formularza';
+  const originalText = button.textContent;
 
   button.disabled = true;
   button.textContent = 'Zapisywanie…';
 
+  let stage = 'sprawdzanie formularza';
+
   try {
-    const name = String(fd.get('name') || '').trim();
-    const price = Number(fd.get('price'));
-    const stock = Number(fd.get('stock') || 0);
+    const name = String(formData.get('name') || '').trim();
+    const price = Number(formData.get('price'));
+    const stock = Number(formData.get('stock') || 0);
 
     if (!name) {
       throw new Error('Wpisz nazwę produktu.');
     }
 
     if (!Number.isFinite(price) || price < 0) {
-      throw new Error('Podaj prawidłową cenę produktu.');
+      throw new Error('Podaj prawidłową cenę.');
     }
 
-    if (!Number.isFinite(stock) || stock < 0) {
-      throw new Error('Podaj prawidłową ilość produktu.');
+    if (!Number.isInteger(stock) || stock < 0) {
+      throw new Error('Stan magazynowy musi być liczbą całkowitą nieujemną.');
     }
 
-    let image_url = old?.image_url || '';
-    const file = f.elements.image?.files?.[0];
+    let image_url = oldProduct?.image_url || '';
+    const file = form.elements.image.files?.[0];
 
-    // Zdjęcie przesyłamy przed zapisaniem produktu.
     if (file) {
       stage = 'przesyłanie zdjęcia';
       image_url = await uploadImage(file);
@@ -437,25 +672,25 @@ $('#productForm').onsubmit = async e => {
 
     const row = {
       name,
-      description: String(fd.get('description') || ''),
+      description: String(formData.get('description') || ''),
       price,
       image_url,
-      category: String(fd.get('category') || 'Sukienki'),
+      category: String(formData.get('category') || 'Sukienki'),
       stock,
-      sizes: String(fd.get('sizes') || '').trim()
+      sizes: String(formData.get('sizes') || '').trim()
     };
 
     let result;
 
     if (id) {
-      stage = 'aktualizowanie produktu w bazie';
+      stage = 'aktualizowanie produktu';
 
       result = await client
         .from('producs')
         .update(row)
         .eq('id', id);
     } else {
-      stage = 'dodawanie produktu do bazy';
+      stage = 'dodawanie produktu';
 
       result = await client
         .from('producs')
@@ -463,7 +698,6 @@ $('#productForm').onsubmit = async e => {
     }
 
     if (result.error) {
-      console.error('Błąd zapisu produktu:', result.error);
       throw result.error;
     }
 
@@ -473,44 +707,61 @@ $('#productForm').onsubmit = async e => {
     );
 
     $('#productModal').close();
-
-    // Czyścimy formularz po udanym zapisie.
-    f.reset();
+    form.reset();
 
     await loadProducts();
 
-  } catch (err) {
-    console.error('Błąd podczas operacji:', stage, err);
+  } catch (error) {
+    console.error('Błąd zapisu produktu:', stage, error);
 
     alert(
       'Nie udało się zapisać produktu.\n\n' +
       'Etap: ' + stage + '\n' +
-      'Błąd: ' + (err.message || 'Nieznany błąd')
+      'Błąd: ' + (error.message || 'Nieznany błąd')
     );
 
   } finally {
     button.disabled = false;
-    button.textContent = originalButtonText || 'Zapisz produkt';
+    button.textContent = originalText;
   }
 };
 
-$('#closeModal').onclick = () => $('#productModal').close();
-$('#cancelModal').onclick = () => $('#productModal').close();
+/* MODAL I HISTORIA */
+
+$('#closeModal').onclick = () => {
+  $('#productModal').close();
+};
+
+$('#cancelModal').onclick = () => {
+  $('#productModal').close();
+};
 
 $('#clearHistory').onclick = () => {
-  if (confirm('Wyczyścić historię działań na tym urządzeniu?')) {
+  if (confirm('Wyczyścić historię działań?')) {
     history = [];
     saveLocal();
     render();
   }
 };
 
-(async () => {
-  const { data: { session } } = await client.auth.getSession();
+/* START */
 
-  if (session) {
+(async () => {
+  const { data, error } = await client.auth.getSession();
+
+  if (error) {
+    console.error('Błąd sesji:', error);
+    showLogin('Nie udało się sprawdzić sesji. Zaloguj się ponownie.');
+    return;
+  }
+
+  if (data.session) {
     showAdmin();
-    await loadProducts();
+
+    await Promise.all([
+      loadProducts(),
+      loadOrders()
+    ]);
   } else {
     showLogin();
   }
