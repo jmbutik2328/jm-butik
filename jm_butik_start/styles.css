@@ -1144,3 +1144,40 @@ inpost-geowidget {
     padding: 20px;
   }
 }
+
+/* JM MODA — ZŁOTY LOGOTYP */
+
+.header .brand,
+footer .brand {
+  font-family: "Playfair Display", serif;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  background: linear-gradient(
+    115deg,
+    #8d6a2d 0%,
+    #c4a15b 25%,
+    #f0dda7 48%,
+    #b18b43 68%,
+    #80602b 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 1px 1px rgba(176,141,69,.08);
+}
+
+.header .brand {
+  font-size: 39px;
+}
+
+footer .brand {
+  font-size: 31px;
+}
+
+@media(max-width:520px) {
+  .header .brand {
+    font-size: 29px;
+  }
+}
+
