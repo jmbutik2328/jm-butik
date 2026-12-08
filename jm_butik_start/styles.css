@@ -1228,3 +1228,98 @@ a,button { touch-action: manipulation; }
   }
 }
 
+/* JM MODA — GŁADKI MATOWY SZARY KOSZYK */
+
+.cart-drawer {
+  color: #f3eee5 !important;
+  background: #666663 !important;
+  border-left: 1px solid #b99a61;
+  box-shadow: -20px 0 65px rgba(0,0,0,.3);
+}
+
+.cart-drawer::before {
+  background: linear-gradient(
+    90deg,
+    #80602b,
+    #e4ce9d,
+    #b18b45,
+    #e4ce9d,
+    #80602b
+  );
+}
+
+.drawer-head {
+  border-bottom: 1px solid rgba(220,190,130,.4);
+}
+
+.drawer-head h2 {
+  color: #fff !important;
+}
+
+.cart-line {
+  border-bottom: 1px solid rgba(220,190,130,.3);
+}
+
+.cart-line h4 {
+  color: #fff !important;
+}
+
+.cart-line p {
+  color: #e2c58a !important;
+}
+
+.cart-line img {
+  background: #777773 !important;
+  border: 1px solid #b99a61;
+  box-shadow: 0 3px 12px rgba(0,0,0,.15);
+}
+
+.qty button {
+  color: #fff;
+  background: #595956;
+  border-color: #b99a61;
+}
+
+.qty button:hover {
+  color: #fff;
+  background: #987437;
+}
+
+.qty span {
+  color: #fff;
+}
+
+.remove {
+  color: #e5dfd3;
+}
+
+.remove:hover {
+  color: #f0c5b7;
+}
+
+.cart-bottom {
+  background: transparent !important;
+  border-top: 1px solid rgba(220,190,130,.4);
+}
+
+.total {
+  color: #fff !important;
+}
+
+.total strong {
+  color: #e5c78b !important;
+}
+
+.cart-bottom small {
+  color: #e0dcd3;
+}
+
+.drawer-head .close {
+  color: #fff;
+}
+
+.drawer-head .close:hover {
+  color: #e5c78b;
+  background: #555552;
+}
+
