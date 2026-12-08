@@ -1072,3 +1072,159 @@ a,button { touch-action: manipulation; }
   body { color: #000; background: #fff; }
   .hero { min-height: auto; color: #000; background: #fff; }
 }
+
+/* =========================================
+   JM MODA — MATOWY KOSZYK I ZŁOTE DETALE
+========================================= */
+
+/* Tło koszyka */
+.cart-drawer {
+  color: #302d29;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(190,157,94,.13), transparent 38%),
+    linear-gradient(145deg, #e9e8e5, #deddd9 55%, #e8e6e1);
+  border-left: 1px solid #b99a61;
+  box-shadow: -20px 0 65px rgba(0,0,0,.2);
+}
+
+/* Złota ozdobna linia na górze */
+.cart-drawer::before {
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #80602b,
+    #e8d5a5,
+    #b18b45,
+    #f0dfb8,
+    #80602b
+  );
+}
+
+/* Nagłówek koszyka */
+.drawer-head {
+  border-bottom: 1px solid rgba(151,116,53,.35);
+}
+
+.drawer-head h2 {
+  color: #30291f;
+  letter-spacing: .5px;
+}
+
+/* Produkty w koszyku */
+.cart-line {
+  padding: 17px 0;
+  border-bottom: 1px solid rgba(151,116,53,.25);
+}
+
+/* Zdjęcia ubrań w koszyku */
+.cart-line img {
+  border: 1px solid #c5aa76;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,.9), transparent 65%),
+    linear-gradient(135deg, #eeece7, #d9d7d1);
+  box-shadow: 0 3px 12px rgba(70,55,30,.08);
+}
+
+/* Nazwy i ceny */
+.cart-line h4 {
+  color: #302d29;
+  font-family: var(--serif);
+  font-size: 13px;
+}
+
+.cart-line p {
+  color: #967238;
+}
+
+/* Przyciski ilości */
+.qty button {
+  border-color: #bda16b;
+  color: #57472c;
+  background: rgba(255,255,255,.55);
+}
+
+.qty button:hover {
+  border-color: #987437;
+  color: white;
+  background: #987437;
+}
+
+/* Usuwanie produktu */
+.remove {
+  color: #746b5d;
+}
+
+.remove:hover {
+  color: #9c493c;
+}
+
+/* Podsumowanie koszyka */
+.cart-bottom {
+  border-top: 1px solid rgba(151,116,53,.4);
+  background: transparent;
+}
+
+.total {
+  color: #302d29;
+}
+
+.total strong {
+  color: #8d692e;
+  font-family: var(--serif);
+  font-size: 21px;
+}
+
+/* Przycisk przejścia do zamówienia */
+.cart-bottom .primary {
+  border: 1px solid #a17d3d;
+  color: #fff;
+  background: linear-gradient(115deg, #a98442, #80602b, #b18b45);
+  box-shadow: 0 5px 16px rgba(112,82,35,.18);
+}
+
+.cart-bottom .primary:hover:not(:disabled) {
+  border-color: #302d29;
+  background: #302d29;
+}
+
+/* Tło zdjęć produktów w sklepie */
+.product-image {
+  border: 1px solid #d5c6a5;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(255,255,255,.95), transparent 58%),
+    radial-gradient(circle at 100% 0%, rgba(177,139,69,.13), transparent 36%),
+    linear-gradient(145deg, #eeece7, #e0ded8);
+}
+
+/* Złota delikatna ramka przy najechaniu */
+.product-image::after {
+  border: 1px solid transparent;
+  transition: border-color .3s ease, inset .3s ease;
+}
+
+.product-card:hover .product-image::after {
+  inset: 9px;
+  border-color: rgba(177,139,69,.65);
+}
+
+/* Tło zdjęcia szczegółów produktu */
+.detail-layout img {
+  border: 1px solid #cbb88f;
+  background:
+    radial-gradient(circle at 50% 45%, #fff, transparent 65%),
+    linear-gradient(145deg, #eeece7, #dedbd4);
+}
+
+/* Matowy wygląd na telefonach */
+@media (max-width: 600px) {
+  .cart-drawer {
+    background:
+      radial-gradient(ellipse at 100% 0%, rgba(190,157,94,.15), transparent 40%),
+      linear-gradient(145deg, #e9e8e5, #deddd9);
+  }
+
+  .cart-line img {
+    border-color: #bda16b;
+  }
+}
+
