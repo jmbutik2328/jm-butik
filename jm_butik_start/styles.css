@@ -1323,3 +1323,58 @@ a,button { touch-action: manipulation; }
   background: #555552;
 }
 
+/* JM MODA — POPRAWKA MENU MOBILNEGO */
+@media (max-width: 600px) {
+  .header {
+    position: sticky;
+    isolation: isolate;
+  }
+
+  .header .mobile-menu {
+    position: relative;
+    z-index: 30;
+    display: grid;
+    width: 42px;
+    height: 44px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    color: #29251f;
+    background: transparent;
+    font-size: 27px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .header .nav {
+    position: absolute;
+    z-index: 29;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 10px 20px 18px;
+    border-bottom: 1px solid #d9c9a8;
+    background: #fff;
+    box-shadow: 0 8px 26px rgba(48,39,23,.12);
+  }
+
+  .header .nav.open {
+    display: flex !important;
+  }
+
+  .header .nav a {
+    display: block;
+    padding: 14px 5px;
+    border-bottom: 1px solid #e9e1d3;
+    color: #29251f;
+    font-size: 13px;
+  }
+
+  .header .nav a:last-child {
+    border-bottom: 0;
+  }
+}
