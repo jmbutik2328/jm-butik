@@ -1,33 +1,193 @@
+
 <!doctype html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JM Butik — Panel sprzedawcy</title><link rel="stylesheet" href="admin.css"></head>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JM Moda — Panel sprzedawcy</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
 <body>
-<header class="top"><a class="logo" href="index.html">JM <span>BUTIK</span></a><div class="topright"><span class="live" id="adminState">ŁĄCZENIE…</span><a href="index.html">Zobacz sklep ↗</a><button id="logoutButton" type="button">Wyloguj</button></div></header>
+<header class="top">
+  <a class="logo" href="index.html">JM <span>BUTIK</span></a>
+  <div class="topright">
+    <span class="live" id="adminState">ŁĄCZENIE…</span>
+    <a href="index.html">Zobacz sklep ↗</a>
+    <button id="logoutButton" type="button">Wyloguj</button>
+  </div>
+</header>
+
 <section id="loginGate" class="login-gate" hidden>
   <form id="loginForm" class="login-card">
-    <p class="eyebrow">STREFA ADMINISTRATORA</p><h1>Logowanie</h1>
-    <p class="muted">Zaloguj się kontem administratora JM Butik.</p>
-    <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
-    <label>Hasło<input name="password" type="password" autocomplete="current-password" required></label>
-    <button class="gold" type="submit">Zaloguj się</button><p id="loginMessage" role="status"></p>
+    <p class="eyebrow">STREFA ADMINISTRATORA</p>
+    <h1>Logowanie</h1>
+    <p class="muted">Zaloguj się kontem administratora JM Moda.</p>
+    <label>E-mail
+      <input name="email" type="email" autocomplete="username" required>
+    </label>
+    <label>Hasło
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button class="gold" type="submit">Zaloguj się</button>
+    <p id="loginMessage" role="status"></p>
   </form>
 </section>
+
 <div class="shell" id="adminApp" hidden>
-<aside class="side"><div class="side-label">PANEL SPRZEDAWCY</div>
-<button class="nav active" data-tab="dashboard">▦　 Przegląd</button>
-<button class="nav" data-tab="products">◇　 Produkty</button>
-<button class="nav" data-tab="orders">▤　 Zamówienia</button>
-<button class="nav" data-tab="history">◷　 Historia</button>
-<div class="side-note">JM BUTIK<br><small>Panel zarządzania</small></div></aside>
-<main class="main">
-<section class="tab shown" id="dashboard"><div class="heading"><div><p class="eyebrow">WITAJ W PANELU</p><h1>Przegląd</h1><p class="muted">Najważniejsze informacje o Twoim butiku.</p></div><button class="gold" data-go="products">＋ Dodaj produkt</button></div>
-<div class="stats"><article><small>Produkty w katalogu</small><strong id="statProducts">0</strong><span>W Twoim sklepie</span></article><article><small>Nowe zamówienia</small><strong id="statNew">0</strong><span>Oczekują na obsługę</span></article><article><small>Wartość zamówień</small><strong id="statValue">0 zł</strong><span>Łączna wartość demo</span></article></div>
-<div class="panel"><div class="panelhead"><div><h2>Ostatnie zamówienia</h2><p class="muted">Ostatnia aktywność w sklepie</p></div><button class="textbtn" data-go="orders">Wszystkie →</button></div><div id="recentOrders" class="tablewrap"></div></div>
-<div class="hint"><b>Ważne:</b> to lokalny panel demonstracyjny. Dane zapisują się tylko w tej przeglądarce na tym komputerze. Nie są jeszcze wysyłane do Supabase ani widoczne na stronie klientów.</div>
-</section>
-<section class="tab" id="products"><div class="heading"><div><p class="eyebrow">ASORTYMENT</p><h1>Produkty</h1><p class="muted">Dodawaj i zarządzaj ubraniami.</p></div><button class="gold" id="newProduct">＋ Dodaj produkt</button></div><div class="panel"><div class="panelhead"><h2>Lista produktów</h2><input id="productSearch" class="search" placeholder="Szukaj produktu…"></div><div id="productList" class="productlist"></div></div></section>
-<section class="tab" id="orders"><div class="heading"><div><p class="eyebrow">SPRZEDAŻ</p><h1>Zamówienia</h1><p class="muted">Podgląd i zmiana statusów zamówień.</p></div></div><div class="panel"><div class="panelhead"><h2>Wszystkie zamówienia</h2><select id="orderFilter"><option value="all">Wszystkie statusy</option><option>Nowe</option><option>W realizacji</option><option>Wysłane</option><option>Zakończone</option><option>Anulowane</option></select></div><div id="orderList" class="tablewrap"></div></div></section>
-<section class="tab" id="history"><div class="heading"><div><p class="eyebrow">DZIENNIK ZDARZEŃ</p><h1>Historia</h1><p class="muted">Zmiany wykonane w tym panelu.</p></div><button class="outline" id="clearHistory">Wyczyść historię</button></div><div class="panel"><div id="historyList"></div></div></section>
-</main></div>
-<dialog id="productModal"><form id="productForm" method="dialog"><div class="modalhead"><div><p class="eyebrow">KATALOG</p><h2 id="modalTitle">Dodaj produkt</h2></div><button type="button" class="x" id="closeModal">×</button></div><input type="hidden" name="id"><label>Zdjęcie produktu<input name="image" type="file" accept="image/*"><small>Wybierz zdjęcie z komputera (demo).</small></label><label>Nazwa produktu<input name="name" required placeholder="np. Czarna sukienka"></label><div class="twocol"><label>Cena (zł)<input name="price" type="number" min="0" step="0.01" required placeholder="129.99"></label><label>Kategoria<select name="category"><option>Sukienki</option><option>Bluzki</option><option>Okrycia</option><option>Spodnie</option><option>Dodatki</option></select></label></div><label>Rozmiary<input name="sizes" placeholder="np. S, M, L, XL"></label><label>Stan magazynowy<input name="stock" type="number" min="0" step="1" value="0"></label><label>Opis<textarea name="description" rows="3" placeholder="Krótki opis produktu…"></textarea></label><div class="modalactions"><button type="button" class="outline" id="cancelModal">Anuluj</button><button class="gold" type="submit">Zapisz produkt</button></div></form></dialog>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="admin.js"></script></body></html>
+  <aside class="side">
+    <div class="side-label">PANEL SPRZEDAWCY</div>
+    <button class="nav active" data-tab="dashboard">▦　 Przegląd</button>
+    <button class="nav" data-tab="products">◇　 Produkty</button>
+    <button class="nav" data-tab="orders">▤　 Zamówienia</button>
+    <button class="nav" data-tab="history">◷　 Historia</button>
+    <div class="side-note">JM MODA<br><small>Panel zarządzania</small></div>
+  </aside>
+
+  <main class="main">
+    <section class="tab shown" id="dashboard">
+      <div class="heading">
+        <div>
+          <p class="eyebrow">WITAJ W PANELU</p>
+          <h1>Przegląd</h1>
+          <p class="muted">Najważniejsze informacje o Twoim butiku.</p>
+        </div>
+        <button class="gold" data-go="products">＋ Dodaj produkt</button>
+      </div>
+      <div class="stats">
+        <article><small>Produkty w katalogu</small><strong id="statProducts">0</strong><span>W Twoim sklepie</span></article>
+        <article><small>Nowe zamówienia</small><strong id="statNew">0</strong><span>Oczekują na obsługę</span></article>
+        <article><small>Wartość zamówień</small><strong id="statValue">0 zł</strong><span>Łączna wartość zamówień</span></article>
+      </div>
+      <div class="panel">
+        <div class="panelhead">
+          <div>
+            <h2>Ostatnie zamówienia</h2>
+            <p class="muted">Ostatnia aktywność w sklepie</p>
+          </div>
+          <button class="textbtn" data-go="orders">Wszystkie →</button>
+        </div>
+        <div id="recentOrders" class="tablewrap"></div>
+      </div>
+    </section>
+
+    <section class="tab" id="products">
+      <div class="heading">
+        <div>
+          <p class="eyebrow">ASORTYMENT</p>
+          <h1>Produkty</h1>
+          <p class="muted">Dodawaj i zarządzaj ubraniami.</p>
+        </div>
+        <button class="gold" id="newProduct">＋ Dodaj produkt</button>
+      </div>
+      <div class="panel">
+        <div class="panelhead">
+          <h2>Lista produktów</h2>
+          <input id="productSearch" class="search" placeholder="Szukaj produktu…">
+        </div>
+        <div id="productList" class="productlist"></div>
+      </div>
+    </section>
+
+    <section class="tab" id="orders">
+      <div class="heading">
+        <div>
+          <p class="eyebrow">SPRZEDAŻ</p>
+          <h1>Zamówienia</h1>
+          <p class="muted">Podgląd i zmiana statusów zamówień.</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panelhead">
+          <h2>Wszystkie zamówienia</h2>
+          <select id="orderFilter">
+            <option value="all">Wszystkie statusy</option>
+            <option>Nowe</option>
+            <option>W realizacji</option>
+            <option>Wysłane</option>
+            <option>Zakończone</option>
+            <option>Anulowane</option>
+          </select>
+        </div>
+        <div id="orderList" class="tablewrap"></div>
+      </div>
+    </section>
+
+    <section class="tab" id="history">
+      <div class="heading">
+        <div>
+          <p class="eyebrow">DZIENNIK ZDARZEŃ</p>
+          <h1>Historia</h1>
+          <p class="muted">Zmiany wykonane w tym panelu.</p>
+        </div>
+        <button class="outline" id="clearHistory">Wyczyść historię</button>
+      </div>
+      <div class="panel"><div id="historyList"></div></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="productModal">
+  <form id="productForm" method="dialog">
+    <div class="modalhead">
+      <div>
+        <p class="eyebrow">KATALOG</p>
+        <h2 id="modalTitle">Dodaj produkt</h2>
+      </div>
+      <button type="button" class="x" id="closeModal">×</button>
+    </div>
+
+    <input type="hidden" name="id">
+
+    <label>Zdjęcie produktu
+      <input name="image" type="file" accept="image/*">
+      <small>Wybierz zdjęcie z komputera.</small>
+    </label>
+
+    <label>Nazwa produktu
+      <input name="name" required placeholder="np. Czerwony sweter">
+    </label>
+
+    <div class="twocol">
+      <label>Cena (zł)
+        <input name="price" type="number" min="0" step="0.01" required placeholder="129.99">
+      </label>
+
+      <label>Kategoria
+        <select name="category" required>
+          <option value="Dresy">Dresy</option>
+          <option value="Komplety">Komplety</option>
+          <option value="Swetry">Swetry</option>
+          <option value="Futerka">Futerka</option>
+          <option value="Sukienki">Sukienki</option>
+          <option value="Bluzki">Bluzki</option>
+          <option value="Okrycia">Okrycia</option>
+          <option value="Spodnie">Spodnie</option>
+          <option value="Dodatki">Dodatki</option>
+        </select>
+      </label>
+    </div>
+
+    <label>Rozmiary
+      <input name="sizes" placeholder="np. S, M, L, XL">
+    </label>
+
+    <label>Stan magazynowy
+      <input name="stock" type="number" min="0" step="1" value="0">
+    </label>
+
+    <label>Opis
+      <textarea name="description" rows="3" placeholder="Krótki opis produktu…"></textarea>
+    </label>
+
+    <div class="modalactions">
+      <button type="button" class="outline" id="cancelModal">Anuluj</button>
+      <button class="gold" type="submit">Zapisz produkt</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
