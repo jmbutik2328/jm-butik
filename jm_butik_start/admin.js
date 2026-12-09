@@ -77,17 +77,140 @@ document.querySelectorAll('.hint').forEach(element => {
   }
 });
 
+/* MAGAZYN ROZMIARÓW */
+
+function parseProductSizes(value) {
+  const raw = String(value || '').trim();
+
+  if (!raw) return ['Uniwersalny'];
+
+  const parts = raw.includes(',')
+    ? raw.split(',')
+    : raw.split(/\s+/);
+
+  const unique = [...new Set(
+    parts.map(item => item.trim()).filter(Boolean)
+  )];
+
+  return unique.length ? unique : ['Uniwersalny'];
+}
+
+function normalizeSizeStock(value) {
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+
+  return value;
+}
+
+function renderSizeStockFields(sizes, stock = null) {
+  const container = $('#sizeStockFields');
+
+  if (!container) return;
+
+  const current = normalizeSizeStock(stock);
+
+  container.innerHTML = `
+    <div class="twocol">
+      ${sizes.map(size => {
+        const value = current &&
+          Object.prototype.hasOwnProperty.call(current, size)
+            ? Number(current[size])
+            : '';
+
+        return `
+          <label>
+            Rozmiar ${esc(size)} — ilość sztuk
+
+            <input
+              type="number"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              class="size-stock-input"
+              data-size="${esc(size)}"
+              value="${value === '' ? '' : esc(value)}"
+              placeholder="np. 2"
+            >
+          </label>
+        `;
+      }).join('')}
+    </div>
+
+    <p class="muted size-stock-help">
+      Wpisz stan każdego rozmiaru. Suma zostanie zapisana jako łączny stan produktu.
+    </p>
+  `;
+}
+
+function readSizeStockFields() {
+  const inputs = [
+    ...document.querySelectorAll('.size-stock-input')
+  ];
+
+  const entries = [];
+  let anyFilled = false;
+
+  for (const input of inputs) {
+    const raw = input.value.trim();
+
+    if (raw !== '') {
+      anyFilled = true;
+    }
+
+    if (raw === '') {
+      entries.push({
+        size: input.dataset.size,
+        value: null
+      });
+
+      continue;
+    }
+
+    const value = Number(raw);
+
+    if (!Number.isInteger(value) || value < 0) {
+      throw new Error(
+        `Podaj prawidłową, nieujemną liczbę sztuk dla rozmiaru ${input.dataset.size}.`
+      );
+    }
+
+    entries.push({
+      size: input.dataset.size,
+      value
+    });
+  }
+
+  return {
+    entries,
+    anyFilled
+  };
+}
+
 /* PRODUKTY */
 
 async function loadProducts() {
   const { data, error } = await client
     .from('producs')
-    .select('id,name,description,price,image_url,category,stock,sizes')
+    .select('id,name,description,price,image_url,category,stock,sizes,size_stock')
     .order('id', { ascending: false });
 
   if (error) {
     console.error('Błąd produktów:', error);
-    alert('Nie udało się pobrać produktów: ' + error.message);
+
+    alert(
+      'Nie udało się pobrać produktów: ' +
+      error.message
+    );
+
     return;
   }
 
@@ -113,11 +236,14 @@ function normalizeOrder(row) {
   return {
     ...row,
     items: normalizeItems(row.items),
+
     customer: [
       row.first_name,
       row.last_name
     ].filter(Boolean).join(' ') || row.email || 'Klient',
+
     status: row.status || 'Nowe',
+
     date: row.created_at
       ? new Date(row.created_at).toLocaleString('pl-PL')
       : '—'
@@ -132,6 +258,7 @@ async function loadOrders() {
 
   if (error) {
     console.error('Błąd zamówień:', error);
+
     orders = [];
     render();
 
@@ -153,11 +280,17 @@ async function loadOrders() {
 
 function tab(name) {
   document.querySelectorAll('.tab').forEach(element => {
-    element.classList.toggle('shown', element.id === name);
+    element.classList.toggle(
+      'shown',
+      element.id === name
+    );
   });
 
   document.querySelectorAll('.nav').forEach(element => {
-    element.classList.toggle('active', element.dataset.tab === name);
+    element.classList.toggle(
+      'active',
+      element.dataset.tab === name
+    );
   });
 
   render();
@@ -187,6 +320,7 @@ function renderOrderItems(items) {
     return `
       <div class="order-item">
         <b>${esc(name)}</b>
+
         <small>
           Rozmiar: ${esc(size)}
           · Ilość: ${quantity}
@@ -224,9 +358,18 @@ function renderDelivery(order) {
 
   return `
     <div><b>${esc(delivery)}</b></div>
+
     <div>${esc(address || 'Brak adresu')}</div>
-    ${pickup ? `<div><small>Punkt odbioru: ${esc(pickup)}</small></div>` : ''}
-    ${order.notes ? `<div><small>Uwagi: ${esc(order.notes)}</small></div>` : ''}
+
+    ${pickup
+      ? `<div><small>Punkt odbioru: ${esc(pickup)}</small></div>`
+      : ''
+    }
+
+    ${order.notes
+      ? `<div><small>Uwagi: ${esc(order.notes)}</small></div>`
+      : ''
+    }
   `;
 }
 
@@ -246,9 +389,14 @@ function table(list, editable = false) {
           <th>DATA</th>
           <th>KWOTA</th>
           <th>STATUS</th>
-          ${editable ? '<th>SZCZEGÓŁY</th><th>ZMIANA STATUSU</th>' : ''}
+
+          ${editable
+            ? '<th>SZCZEGÓŁY</th><th>ZMIANA STATUSU</th>'
+            : ''
+          }
         </tr>
       </thead>
+
       <tbody>
         ${list.map(order => `
           <tr>
@@ -317,7 +465,9 @@ function render() {
     }, 0)
   );
 
-  $('#recentOrders').innerHTML = table(orders.slice(0, 5));
+  $('#recentOrders').innerHTML = table(
+    orders.slice(0, 5)
+  );
 
   $('#productList').innerHTML = products.length
     ? products.map(product => `
@@ -329,10 +479,20 @@ function render() {
 
           <div class="grow">
             <b>${esc(product.name)}</b>
+
             <small>
               ${esc(product.category)}
               · ${esc(product.sizes || 'Uniwersalny')}
               · Stan: ${Number(product.stock || 0)}
+
+              ${normalizeSizeStock(product.size_stock)
+                ? ' · ' + Object.entries(
+                    normalizeSizeStock(product.size_stock)
+                  ).map(([size, qty]) =>
+                    `${esc(size)}: ${Number(qty)}`
+                  ).join(' | ')
+                : ' · stary wspólny magazyn'
+              }
             </small>
           </div>
 
@@ -342,6 +502,7 @@ function render() {
             <button onclick="editProduct('${esc(product.id)}')">
               Edytuj
             </button>
+
             <button onclick="deleteProduct('${esc(product.id)}')">
               Usuń
             </button>
@@ -366,6 +527,7 @@ function render() {
             <b>${esc(entry.action)}</b>
             <small>${esc(entry.detail)}</small>
           </div>
+
           <small>${esc(entry.date)}</small>
         </div>
       `).join('')
@@ -387,6 +549,7 @@ $('#loginForm').onsubmit = async event => {
   if (error) {
     $('#loginMessage').textContent =
       'Nie udało się zalogować. Sprawdź e-mail i hasło.';
+
     return;
   }
 
@@ -446,7 +609,9 @@ window.statusOrder = async (id, status) => {
     return;
   }
 
-  const order = orders.find(item => String(item.id) === String(id));
+  const order = orders.find(
+    item => String(item.id) === String(id)
+  );
 
   if (!order) {
     alert('Nie znaleziono zamówienia.');
@@ -484,6 +649,20 @@ window.statusOrder = async (id, status) => {
 
 /* FORMULARZ PRODUKTU */
 
+$('#productForm').elements.sizes.addEventListener('input', event => {
+  const previous = {};
+
+  document.querySelectorAll('.size-stock-input').forEach(input => {
+    if (input.value.trim() !== '') {
+      previous[input.dataset.size] = Number(input.value);
+    }
+  });
+
+  const sizes = parseProductSizes(event.target.value);
+
+  renderSizeStockFields(sizes, previous);
+});
+
 $('#newProduct').onclick = () => openProduct();
 
 function openProduct(product = {}) {
@@ -495,9 +674,25 @@ function openProduct(product = {}) {
   form.elements.name.value = product.name || '';
   form.elements.price.value = product.price ?? '';
   form.elements.category.value = product.category || 'Sukienki';
-  form.elements.sizes.value = product.sizes || '';
+  form.elements.sizes.value = product.sizes || 'Uniwersalny';
   form.elements.description.value = product.description || '';
   form.elements.stock.value = product.stock ?? 0;
+
+  const sizes = parseProductSizes(form.elements.sizes.value);
+
+  renderSizeStockFields(
+    sizes,
+    product.size_stock
+  );
+
+  const help = $('#sizeStockFields .size-stock-help');
+
+  if (help && product.id && !normalizeSizeStock(product.size_stock)) {
+    help.textContent =
+      `Ten produkt korzysta ze starego wspólnego stanu (${Number(product.stock || 0)} szt.). ` +
+      'Aby włączyć magazyn rozmiarów, wpisz rzeczywistą ilość dla KAŻDEGO rozmiaru. ' +
+      'Jeśli pozostawisz wszystkie pola puste, stary stan zostanie zachowany.';
+  }
 
   $('#modalTitle').textContent = product.id
     ? 'Edytuj produkt'
@@ -648,7 +843,6 @@ $('#productForm').onsubmit = async event => {
   try {
     const name = String(formData.get('name') || '').trim();
     const price = Number(formData.get('price'));
-    const stock = Number(formData.get('stock') || 0);
 
     if (!name) {
       throw new Error('Wpisz nazwę produktu.');
@@ -658,11 +852,58 @@ $('#productForm').onsubmit = async event => {
       throw new Error('Podaj prawidłową cenę.');
     }
 
+    const sizes = parseProductSizes(
+      String(formData.get('sizes') || '')
+    );
+
+    const sizesText = sizes.join(', ');
+
+    const { entries, anyFilled } = readSizeStockFields();
+
+    const existingSizeStock = normalizeSizeStock(
+      oldProduct?.size_stock
+    );
+
+    let size_stock = null;
+    let stock = Number(oldProduct?.stock || 0);
+
+    if (anyFilled || existingSizeStock || !id) {
+      const missing = entries.filter(
+        entry => entry.value === null
+      );
+
+      if (missing.length) {
+        throw new Error(
+          'Uzupełnij ilość dla każdego rozmiaru albo pozostaw wszystkie pola puste, aby zachować stary wspólny magazyn.'
+        );
+      }
+
+      size_stock = Object.fromEntries(
+        entries.map(entry => [
+          entry.size,
+          entry.value
+        ])
+      );
+
+      stock = entries.reduce(
+        (sum, entry) => sum + entry.value,
+        0
+      );
+
+    } else if (oldProduct) {
+      // Starszy produkt pozostaje w trybie wspólnego magazynu.
+      size_stock = null;
+      stock = Number(oldProduct.stock || 0);
+    }
+
     if (!Number.isInteger(stock) || stock < 0) {
-      throw new Error('Stan magazynowy musi być liczbą całkowitą nieujemną.');
+      throw new Error(
+        'Stan magazynowy musi być nieujemną liczbą całkowitą.'
+      );
     }
 
     let image_url = oldProduct?.image_url || '';
+
     const file = form.elements.image.files?.[0];
 
     if (file) {
@@ -677,7 +918,8 @@ $('#productForm').onsubmit = async event => {
       image_url,
       category: String(formData.get('category') || 'Sukienki'),
       stock,
-      sizes: String(formData.get('sizes') || '').trim()
+      sizes: sizesText,
+      size_stock
     };
 
     let result;
@@ -689,6 +931,7 @@ $('#productForm').onsubmit = async event => {
         .from('producs')
         .update(row)
         .eq('id', id);
+
     } else {
       stage = 'dodawanie produktu';
 
@@ -712,7 +955,11 @@ $('#productForm').onsubmit = async event => {
     await loadProducts();
 
   } catch (error) {
-    console.error('Błąd zapisu produktu:', stage, error);
+    console.error(
+      'Błąd zapisu produktu:',
+      stage,
+      error
+    );
 
     alert(
       'Nie udało się zapisać produktu.\n\n' +
@@ -751,7 +998,11 @@ $('#clearHistory').onclick = () => {
 
   if (error) {
     console.error('Błąd sesji:', error);
-    showLogin('Nie udało się sprawdzić sesji. Zaloguj się ponownie.');
+
+    showLogin(
+      'Nie udało się sprawdzić sesji. Zaloguj się ponownie.'
+    );
+
     return;
   }
 
@@ -762,6 +1013,7 @@ $('#clearHistory').onclick = () => {
       loadProducts(),
       loadOrders()
     ]);
+
   } else {
     showLogin();
   }
