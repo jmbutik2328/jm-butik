@@ -1489,7 +1489,68 @@
 </head>
 
 <body>
+<!-- JM MODA — BANER ZGODY NA COOKIES -->
+<div id="jmCookieBanner" class="jm-cookie-overlay" hidden>
+  <section class="jm-cookie-box" role="dialog" aria-modal="true"
+           aria-labelledby="jmCookieTitle" aria-describedby="jmCookieDescription">
+    <div class="jm-cookie-brand">JM <span>Moda</span></div>
+    <h2 id="jmCookieTitle">Zarządzaj zgodą</h2>
 
+    <p id="jmCookieDescription">
+      Korzystamy z niezbędnych technologii, aby sklep działał prawidłowo.
+      Za Twoją zgodą możemy również używać opcjonalnych plików cookies.
+      Możesz zaakceptować wszystkie, odrzucić opcjonalne lub wybrać własne
+      preferencje. Szczegóły znajdziesz w
+      <a href="#prywatnosc" id="jmCookiePrivacyLink">Polityce prywatności</a>.
+    </p>
+
+    <div class="jm-cookie-actions">
+      <button type="button" id="jmCookieAccept" class="jm-cookie-accept">
+        Akceptuję
+      </button>
+      <button type="button" id="jmCookieReject" class="jm-cookie-secondary">
+        Odrzucam
+      </button>
+      <button type="button" id="jmCookiePreferences" class="jm-cookie-secondary">
+        Zobacz preferencje
+      </button>
+    </div>
+
+    <div id="jmCookieSettings" class="jm-cookie-settings" hidden>
+      <h3>Twoje preferencje</h3>
+
+      <label class="jm-cookie-option">
+        <span>
+          <strong>Niezbędne</strong>
+          <small>Wymagane do działania sklepu i zapamiętania ustawień.</small>
+        </span>
+        <input type="checkbox" checked disabled>
+      </label>
+
+      <label class="jm-cookie-option">
+        <span>
+          <strong>Analityczne</strong>
+          <small>Pomagają zrozumieć, jak używany jest sklep.</small>
+        </span>
+        <input type="checkbox" id="jmCookieAnalytics">
+      </label>
+
+      <label class="jm-cookie-option">
+        <span>
+          <strong>Marketingowe</strong>
+          <small>Mogą służyć do dopasowywania reklam.</small>
+        </span>
+        <input type="checkbox" id="jmCookieMarketing">
+      </label>
+
+      <button type="button" id="jmCookieSave" class="jm-cookie-accept jm-cookie-save">
+        Zapisz moje preferencje
+      </button>
+    </div>
+
+    <p class="jm-cookie-footnote">Możesz zmienić decyzję w dowolnym momencie.</p>
+  </section>
+</div>
   <!-- GÓRNY PASEK KONTAKTOWY -->
   <div class="topline">
     <a href="tel:+48573173791">☎ 573 173 791</a>
