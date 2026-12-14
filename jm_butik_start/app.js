@@ -1057,6 +1057,7 @@ function initializeEvents() {
 ===================================================== */
 
 async function initializeStore() {
+     initializeCookieConsent();
   loadCart();
   initializeEvents();
 
