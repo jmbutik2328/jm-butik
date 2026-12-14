@@ -1053,6 +1053,79 @@ function initializeEvents() {
 }
 
 /* =====================================================
+   16A. ZGODY COOKIES — JM MODA
+===================================================== */
+
+function initializeCookieConsent() {
+  const banner = document.getElementById('jmCookieBanner');
+  if (!banner) return;
+
+  const settings = document.getElementById('jmCookieSettings');
+  const analytics = document.getElementById('jmCookieAnalytics');
+  const marketing = document.getElementById('jmCookieMarketing');
+  const storageKey = 'jm-cookie-consent-v1';
+
+  const hideBanner = () => {
+    banner.hidden = true;
+    if (settings) settings.hidden = true;
+  };
+
+  const saveConsent = (analyticsAllowed, marketingAllowed) => {
+    const consent = {
+      necessary: true,
+      analytics: Boolean(analyticsAllowed),
+      marketing: Boolean(marketingAllowed),
+      updatedAt: new Date().toISOString()
+    };
+
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(consent));
+    } catch (error) {
+      console.error('Nie udało się zapisać ustawień cookies:', error);
+    }
+
+    window.JM_COOKIE_CONSENT = consent;
+    window.dispatchEvent(new CustomEvent('jm-cookie-consent-updated', {
+      detail: consent
+    }));
+
+    hideBanner();
+  };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+
+    if (saved && saved.necessary === true &&
+        typeof saved.analytics === 'boolean' &&
+        typeof saved.marketing === 'boolean') {
+      window.JM_COOKIE_CONSENT = saved;
+      hideBanner();
+    } else {
+      banner.hidden = false;
+    }
+  } catch (error) {
+    console.warn('Nie udało się odczytać zgód cookies:', error);
+    banner.hidden = false;
+  }
+
+  document.getElementById('jmCookieAccept')?.addEventListener('click', () => {
+    saveConsent(true, true);
+  });
+
+  document.getElementById('jmCookieReject')?.addEventListener('click', () => {
+    saveConsent(false, false);
+  });
+
+  document.getElementById('jmCookiePreferences')?.addEventListener('click', () => {
+    if (settings) settings.hidden = !settings.hidden;
+  });
+
+  document.getElementById('jmCookieSave')?.addEventListener('click', () => {
+    saveConsent(Boolean(analytics?.checked), Boolean(marketing?.checked));
+  });
+}
+
+/* =====================================================
    17. URUCHOMIENIE SKLEPU
 ===================================================== */
 
