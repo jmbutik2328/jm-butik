@@ -1092,21 +1092,8 @@ function initializeCookieConsent() {
     hideBanner();
   };
 
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-
-    if (saved && saved.necessary === true &&
-        typeof saved.analytics === 'boolean' &&
-        typeof saved.marketing === 'boolean') {
-      window.JM_COOKIE_CONSENT = saved;
-      hideBanner();
-    } else {
-      banner.hidden = false;
-    }
-  } catch (error) {
-    console.warn('Nie udało się odczytać zgód cookies:', error);
-    banner.hidden = false;
-  }
+   banner.hidden = false;
+  if (settings) settings.hidden = true;
 
   document.getElementById('jmCookieAccept')?.addEventListener('click', () => {
     saveConsent(true, true);
